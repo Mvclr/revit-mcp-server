@@ -86,7 +86,7 @@ def register_code_execution_tools(mcp, revit_get, revit_post, revit_image=None):
                 await ctx.info("Executing code: {}".format(description))
 
             response = await revit_post("/execute_code/", payload, ctx)
-            return format_response(response)
+            return format_response(response, render_mode="legacy")
 
         except (ConnectionError, ValueError, RuntimeError) as e:
             error_msg = "Error during code execution: {}".format(str(e))

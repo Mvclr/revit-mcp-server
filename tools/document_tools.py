@@ -30,4 +30,4 @@ def register_document_tools(mcp, revit_get, revit_post, revit_image=None):
         """
         data = {"file_path": file_path, "overwrite": overwrite}
         response = await revit_post("/save_document/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")

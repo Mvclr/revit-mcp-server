@@ -31,7 +31,7 @@ def register_family_tools(mcp, revit_get, revit_post):
             "properties": properties or {},
         }
         response = await revit_post("/place_family/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")
 
     @mcp.tool()
     async def list_families(
@@ -68,4 +68,4 @@ def register_family_tools(mcp, revit_get, revit_post):
             ctx: MCP context for logging
         """
         response = await revit_post("/load_family/", {"file_path": file_path}, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")

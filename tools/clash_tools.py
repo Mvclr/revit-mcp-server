@@ -48,4 +48,4 @@ def register_clash_tools(mcp, revit_get, revit_post, revit_image=None):
             "max_clashes": max_clashes,
         }
         response = await revit_post("/clash_check/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")

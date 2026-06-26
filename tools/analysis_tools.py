@@ -43,7 +43,7 @@ def register_analysis_tools(mcp, revit_get, revit_post, revit_image=None):
             "max_elements": max_elements,
         }
         response = await revit_post("/ai_filter/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")
 
     @mcp.tool()
     async def export_room_data(
@@ -58,7 +58,7 @@ def register_analysis_tools(mcp, revit_get, revit_post, revit_image=None):
             ctx: MCP context for logging
         """
         response = await revit_get("/room_data/", ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")
 
     @mcp.tool()
     async def get_material_quantities(
@@ -77,7 +77,7 @@ def register_analysis_tools(mcp, revit_get, revit_post, revit_image=None):
         """
         data = {"categories": categories}
         response = await revit_post("/material_quantities/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")
 
     @mcp.tool()
     async def analyze_model_statistics(
@@ -92,4 +92,4 @@ def register_analysis_tools(mcp, revit_get, revit_post, revit_image=None):
             ctx: MCP context for logging
         """
         response = await revit_get("/model_statistics/", ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")

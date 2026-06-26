@@ -26,7 +26,7 @@ def register_editing_tools(mcp, revit_get, revit_post, revit_image=None):
         """
         data = {"element_ids": element_ids}
         response = await revit_post("/delete_elements/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")
 
     @mcp.tool()
     async def modify_element(
@@ -47,7 +47,7 @@ def register_editing_tools(mcp, revit_get, revit_post, revit_image=None):
         """
         data = {"element_id": element_id, "parameters": parameters}
         response = await revit_post("/modify_element/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")
 
     @mcp.tool()
     async def get_selected_elements(
@@ -63,4 +63,4 @@ def register_editing_tools(mcp, revit_get, revit_post, revit_image=None):
             ctx: MCP context for logging
         """
         response = await revit_get("/selected_elements/", ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")

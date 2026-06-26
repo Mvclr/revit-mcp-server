@@ -51,7 +51,7 @@ def register_colors_tools(mcp, revit_get, revit_post, revit_image=None):
                     )
                 )
             response = await revit_post("/color_splash/", data, ctx)
-            return format_response(response)
+            return format_response(response, render_mode="legacy")
 
         except Exception as e:
             error_msg = "Error applying color splash: {}".format(str(e))
@@ -80,7 +80,7 @@ def register_colors_tools(mcp, revit_get, revit_post, revit_image=None):
             if ctx:
                 await ctx.info("Clearing color overrides for {} elements".format(category_name))
             response = await revit_post("/clear_colors/", data, ctx)
-            return format_response(response)
+            return format_response(response, render_mode="legacy")
 
         except Exception as e:
             error_msg = "Error clearing colors: {}".format(str(e))
