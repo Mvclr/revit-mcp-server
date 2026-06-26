@@ -119,6 +119,76 @@ class RenderingTests(unittest.TestCase):
         self.assertIs(render_response(b"bytes"), b"bytes")
         self.assertIs(render_response(sentinel), sentinel)
 
+    def test_standard_envelope_renders_data_as_authoritative_json(self):
+        response = {
+            "status": "success",
+            "message": "Found 1 level.",
+            "data": {
+                "items": [{"element_id": 1, "name": "Level 1"}],
+                "count": 1,
+                "total_count": 1,
+                "truncated": False,
+            },
+            "warnings": [],
+            "errors": [],
+            "metadata": {
+                "schema_version": "1.0",
+                "endpoint": "list_levels",
+                "source": "native_route",
+                "http_status": 200,
+            },
+        }
+
+        rendered = render_response(response)
+
+        self.assertIn("## List Levels", rendered)
+        self.assertIn("Found 1 level.", rendered)
+        raw = extract_raw_json(rendered)
+        self.assertEqual(raw["data"]["items"][0]["element_id"], 1)
+        self.assertEqual(raw["metadata"]["source"], "native_route")
+
+    def test_standard_warning_envelope_renders_warnings(self):
+        response = {
+            "status": "warning",
+            "message": "Modified 8 elements; 2 failed.",
+            "data": {"succeeded_count": 8, "failed_count": 2},
+            "warnings": ["Some elements could not be modified."],
+            "errors": [],
+            "metadata": {"schema_version": "1.0", "source": "native_route"},
+        }
+
+        rendered = render_response(response)
+
+        self.assertIn("### Warnings", rendered)
+        self.assertIn("Some elements could not be modified.", rendered)
+
+    def test_standard_error_envelope_renders_structured_errors(self):
+        response = {
+            "status": "error",
+            "message": "No active Revit document is available.",
+            "data": {},
+            "warnings": [],
+            "errors": [
+                {
+                    "code": "no_active_document",
+                    "message": "No active Revit document is available.",
+                    "details": {},
+                    "recoverable": True,
+                    "source": "revit_api",
+                    "traceback": "stack",
+                }
+            ],
+            "metadata": {"schema_version": "1.0", "source": "native_route"},
+        }
+
+        rendered = render_response(response)
+
+        self.assertIn("## Error", rendered)
+        self.assertIn("no_active_document: No active Revit document", rendered)
+        self.assertNotIn("### Traceback", rendered)
+        raw = extract_raw_json(rendered)
+        self.assertEqual(raw["errors"][0]["traceback"], "stack")
+
 
 if __name__ == "__main__":
     unittest.main()

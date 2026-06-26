@@ -4,7 +4,7 @@ Structure Module for Revit MCP
 Handles grid creation and structural framing placement
 """
 
-from utils import get_element_name, find_family_symbol_safely, get_element_id_value, suppress_warnings
+from utils import make_response, get_element_name, find_family_symbol_safely, get_element_id_value, suppress_warnings
 from pyrevit import routes, revit, DB
 import json
 import traceback
@@ -23,12 +23,12 @@ def register_structure_routes(api):
         """Create grid lines in the Revit model."""
         try:
             if not doc:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No active Revit document"}, status=503
                 )
 
             if not request or not request.data:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No data provided"}, status=400
                 )
 
@@ -36,7 +36,7 @@ def register_structure_routes(api):
 
             grids = data.get("grids", [])
             if not grids:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No grids provided"}, status=400
                 )
 
@@ -94,7 +94,7 @@ def register_structure_routes(api):
                     "s" if len(created) != 1 else ""
                 )
 
-                return routes.make_response(
+                return make_response(
                     data={
                         "status": "success",
                         "created": created,
@@ -111,7 +111,7 @@ def register_structure_routes(api):
         except Exception as e:
             logger.error("Failed to create grids: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return routes.make_response(
+            return make_response(
                 data={"error": str(e), "traceback": error_trace}, status=500
             )
 
@@ -120,12 +120,12 @@ def register_structure_routes(api):
         """Create structural framing (beams) in the Revit model."""
         try:
             if not doc:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No active Revit document"}, status=503
                 )
 
             if not request or not request.data:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No data provided"}, status=400
                 )
 
@@ -133,7 +133,7 @@ def register_structure_routes(api):
 
             elements = data.get("elements", [])
             if not elements:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No elements provided"}, status=400
                 )
 
@@ -146,7 +146,7 @@ def register_structure_routes(api):
             )
 
             if not framing_symbols or len(framing_symbols) == 0:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No structural framing types found — load beam families into the project"},
                     status=404,
                 )
@@ -274,7 +274,7 @@ def register_structure_routes(api):
                     level_msg,
                 )
 
-                return routes.make_response(
+                return make_response(
                     data={
                         "status": "success",
                         "created": created,
@@ -291,7 +291,7 @@ def register_structure_routes(api):
         except Exception as e:
             logger.error("Failed to create framing: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return routes.make_response(
+            return make_response(
                 data={"error": str(e), "traceback": error_trace}, status=500
             )
 

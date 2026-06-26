@@ -4,7 +4,7 @@ Editing Module for Revit MCP
 Handles element deletion, modification, and selection retrieval
 """
 
-from utils import get_element_name, make_element_id, get_element_id_value, suppress_warnings
+from utils import make_response, get_element_name, make_element_id, get_element_id_value, suppress_warnings
 from pyrevit import routes, revit, DB
 import json
 import traceback
@@ -21,13 +21,13 @@ def register_editing_routes(api):
         """Delete one or more elements from the Revit model."""
         try:
             if not doc:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No active Revit document"}, status=503
                 )
 
             # Parse request data
             if not request or not request.data:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No data provided"}, status=400
                 )
 
@@ -35,7 +35,7 @@ def register_editing_routes(api):
 
             element_ids = data.get("element_ids", [])
             if not element_ids:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No element_ids provided"}, status=400
                 )
 
@@ -45,7 +45,7 @@ def register_editing_routes(api):
                 elem_id = make_element_id(eid)
                 elem = doc.GetElement(elem_id)
                 if not elem:
-                    return routes.make_response(
+                    return make_response(
                         data={"error": "Element {} not found in the active model".format(eid)},
                         status=404,
                     )
@@ -88,7 +88,7 @@ def register_editing_routes(api):
                         "s" if len(cascaded_ids) != 1 else ""
                     )
 
-                return routes.make_response(
+                return make_response(
                     data={
                         "status": "success",
                         "deleted_count": len(deleted_ids),
@@ -106,7 +106,7 @@ def register_editing_routes(api):
         except Exception as e:
             logger.error("Failed to delete elements: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return routes.make_response(
+            return make_response(
                 data={"error": str(e), "traceback": error_trace}, status=500
             )
 
@@ -115,12 +115,12 @@ def register_editing_routes(api):
         """Modify parameter values on a Revit element."""
         try:
             if not doc:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No active Revit document"}, status=503
                 )
 
             if not request or not request.data:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No data provided"}, status=400
                 )
 
@@ -130,12 +130,12 @@ def register_editing_routes(api):
             parameters = data.get("parameters", {})
 
             if element_id is None:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No element_id provided"}, status=400
                 )
 
             if not parameters:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No parameters provided"}, status=400
                 )
 
@@ -143,7 +143,7 @@ def register_editing_routes(api):
             elem_id = make_element_id(element_id)
             elem = doc.GetElement(elem_id)
             if not elem:
-                return routes.make_response(
+                return make_response(
                     data={"error": "Element {} not found in the active model".format(element_id)},
                     status=404,
                 )
@@ -233,7 +233,7 @@ def register_editing_routes(api):
                     element_id,
                 )
 
-                return routes.make_response(
+                return make_response(
                     data={
                         "status": "success",
                         "element_id": element_id,
@@ -251,7 +251,7 @@ def register_editing_routes(api):
         except Exception as e:
             logger.error("Failed to modify element: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return routes.make_response(
+            return make_response(
                 data={"error": str(e), "traceback": error_trace}, status=500
             )
 
@@ -260,12 +260,12 @@ def register_editing_routes(api):
         """Get details of elements currently selected in Revit UI."""
         try:
             if not doc:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No active Revit document"}, status=503
                 )
 
             if not uidoc:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No active UI document"}, status=503
                 )
 
@@ -325,7 +325,7 @@ def register_editing_routes(api):
             else:
                 message = "{} elements currently selected".format(count)
 
-            return routes.make_response(
+            return make_response(
                 data={
                     "status": "success",
                     "elements": elements,
@@ -337,7 +337,7 @@ def register_editing_routes(api):
         except Exception as e:
             logger.error("Failed to get selected elements: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return routes.make_response(
+            return make_response(
                 data={"error": str(e), "traceback": error_trace}, status=500
             )
 

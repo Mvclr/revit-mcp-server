@@ -4,7 +4,7 @@ Annotation Module for Revit MCP
 Handles dimensions and wall tagging
 """
 
-from utils import get_element_name, get_element_id_value, make_element_id, suppress_warnings
+from utils import make_response, get_element_name, get_element_id_value, make_element_id, suppress_warnings
 from pyrevit import routes, revit, DB
 import json
 import traceback
@@ -23,12 +23,12 @@ def register_annotation_routes(api):
         """Create dimension annotations in the current view."""
         try:
             if not doc:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No active Revit document"}, status=503
                 )
 
             if not request or not request.data:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No data provided"}, status=400
                 )
 
@@ -38,14 +38,14 @@ def register_annotation_routes(api):
             dimension_type = data.get("dimension_type", "linear")
 
             if not element_ids:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No element_ids provided"}, status=400
                 )
 
             # Get active view
             active_view = doc.ActiveView
             if not active_view:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No active view"}, status=400
                 )
 
@@ -61,7 +61,7 @@ def register_annotation_routes(api):
                 DB.ViewType.AreaPlan,
             ]
             if view_type not in supported_types:
-                return routes.make_response(
+                return make_response(
                     data={"error": "Current view does not support dimensions — switch to a plan, section, or elevation view"},
                     status=400,
                 )
@@ -74,7 +74,7 @@ def register_annotation_routes(api):
                 elem_id = make_element_id(eid)
                 elem = doc.GetElement(elem_id)
                 if not elem:
-                    return routes.make_response(
+                    return make_response(
                         data={"error": "Element {} not found or not visible in the current view".format(eid)},
                         status=404,
                     )
@@ -119,7 +119,7 @@ def register_annotation_routes(api):
                     ))
 
             if ref_array.Size < 2:
-                return routes.make_response(
+                return make_response(
                     data={"error": "Need at least 2 elements with valid geometry references to create a dimension"},
                     status=400,
                 )
@@ -188,7 +188,7 @@ def register_annotation_routes(api):
                     "s" if len(created) != 1 else ""
                 )
 
-                return routes.make_response(
+                return make_response(
                     data={
                         "status": "success",
                         "created": created,
@@ -205,7 +205,7 @@ def register_annotation_routes(api):
         except Exception as e:
             logger.error("Failed to create dimensions: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return routes.make_response(
+            return make_response(
                 data={"error": str(e), "traceback": error_trace}, status=500
             )
 
@@ -214,7 +214,7 @@ def register_annotation_routes(api):
         """Tag all untagged walls in the current view."""
         try:
             if not doc:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No active Revit document"}, status=503
                 )
 
@@ -227,7 +227,7 @@ def register_annotation_routes(api):
 
             active_view = doc.ActiveView
             if not active_view:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No active view"}, status=400
                 )
 
@@ -240,7 +240,7 @@ def register_annotation_routes(api):
             )
 
             if not tag_symbols or len(tag_symbols) == 0:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No wall tag types found — load wall tag families into the project"},
                     status=400,
                 )
@@ -268,7 +268,7 @@ def register_annotation_routes(api):
             )
 
             if not walls or len(walls) == 0:
-                return routes.make_response(
+                return make_response(
                     data={"error": "Current view has no walls to tag"},
                     status=400,
                 )
@@ -372,7 +372,7 @@ def register_annotation_routes(api):
                 if skipped:
                     response_data["skipped"] = skipped
 
-                return routes.make_response(data=response_data)
+                return make_response(data=response_data)
 
             except Exception as tx_error:
                 if t.HasStarted() and not t.HasEnded():
@@ -382,7 +382,7 @@ def register_annotation_routes(api):
         except Exception as e:
             logger.error("Failed to tag walls: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return routes.make_response(
+            return make_response(
                 data={"error": str(e), "traceback": error_trace}, status=500
             )
 

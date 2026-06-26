@@ -4,7 +4,7 @@ View Management Module for Revit MCP
 Handles view creation and active view switching
 """
 
-from utils import get_element_name, get_element_id_value, suppress_warnings
+from utils import make_response, get_element_name, get_element_id_value, suppress_warnings
 from pyrevit import routes, revit, DB
 import json
 import traceback
@@ -23,7 +23,7 @@ def register_view_management_routes(api):
         """Create a new view in the Revit model."""
         try:
             if not doc:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No active Revit document"}, status=503
                 )
 
@@ -33,12 +33,12 @@ def register_view_management_routes(api):
             name = data.get("name")
 
             if not view_type:
-                return routes.make_response(
+                return make_response(
                     data={"error": "view_type is required (floor_plan, ceiling_plan, section, elevation, 3d)"},
                     status=400,
                 )
             if not name:
-                return routes.make_response(
+                return make_response(
                     data={"error": "name is required"}, status=400
                 )
 
@@ -54,7 +54,7 @@ def register_view_management_routes(api):
                 if view_type in ("floor_plan", "ceiling_plan"):
                     if not level_name:
                         t.RollBack()
-                        return routes.make_response(
+                        return make_response(
                             data={"error": "level_name is required for {} views".format(view_type)},
                             status=400,
                         )
@@ -75,7 +75,7 @@ def register_view_management_routes(api):
                     if not target_level:
                         t.RollBack()
                         available = [get_element_name(lv) for lv in levels]
-                        return routes.make_response(
+                        return make_response(
                             data={
                                 "error": "Level '{}' not found".format(level_name),
                                 "available_levels": available,
@@ -103,7 +103,7 @@ def register_view_management_routes(api):
 
                     if not vft:
                         t.RollBack()
-                        return routes.make_response(
+                        return make_response(
                             data={"error": "No {} view family type found in project".format(view_type)},
                             status=500,
                         )
@@ -114,7 +114,7 @@ def register_view_management_routes(api):
                     section_box = data.get("section_box")
                     if not section_box:
                         t.RollBack()
-                        return routes.make_response(
+                        return make_response(
                             data={"error": "section_box is required for section views"},
                             status=400,
                         )
@@ -133,7 +133,7 @@ def register_view_management_routes(api):
 
                     if not vft:
                         t.RollBack()
-                        return routes.make_response(
+                        return make_response(
                             data={"error": "No section view family type found"},
                             status=500,
                         )
@@ -195,7 +195,7 @@ def register_view_management_routes(api):
 
                     if not vft:
                         t.RollBack()
-                        return routes.make_response(
+                        return make_response(
                             data={"error": "No 3D view family type found"},
                             status=500,
                         )
@@ -217,7 +217,7 @@ def register_view_management_routes(api):
 
                     if not vft:
                         t.RollBack()
-                        return routes.make_response(
+                        return make_response(
                             data={"error": "No elevation view family type found"},
                             status=500,
                         )
@@ -252,7 +252,7 @@ def register_view_management_routes(api):
 
                     if not plan_view:
                         t.RollBack()
-                        return routes.make_response(
+                        return make_response(
                             data={"error": "No floor plan view found to host the elevation marker"},
                             status=500,
                         )
@@ -265,7 +265,7 @@ def register_view_management_routes(api):
 
                 else:
                     t.RollBack()
-                    return routes.make_response(
+                    return make_response(
                         data={"error": "Unsupported view_type '{}'. Use: floor_plan, ceiling_plan, section, elevation, 3d".format(view_type)},
                         status=400,
                     )
@@ -281,7 +281,7 @@ def register_view_management_routes(api):
                 except Exception:
                     actual_type = view_type
 
-                return routes.make_response(
+                return make_response(
                     data={
                         "status": "success",
                         "view_id": get_element_id_value(new_view),
@@ -299,7 +299,7 @@ def register_view_management_routes(api):
         except Exception as e:
             logger.error("Failed to create view: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return routes.make_response(
+            return make_response(
                 data={"error": str(e), "traceback": error_trace}, status=500
             )
 
@@ -308,7 +308,7 @@ def register_view_management_routes(api):
         """Set the active view in Revit UI."""
         try:
             if not doc:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No active Revit document"}, status=503
                 )
 
@@ -316,7 +316,7 @@ def register_view_management_routes(api):
 
             view_name = data.get("view_name")
             if not view_name:
-                return routes.make_response(
+                return make_response(
                     data={"error": "view_name is required"}, status=400
                 )
 
@@ -341,7 +341,7 @@ def register_view_management_routes(api):
                     continue
 
             if not target_view:
-                return routes.make_response(
+                return make_response(
                     data={
                         "error": "View '{}' not found".format(view_name),
                         "available_views": sorted(available_views)[:30],
@@ -351,7 +351,7 @@ def register_view_management_routes(api):
 
             uidoc.ActiveView = target_view
 
-            return routes.make_response(
+            return make_response(
                 data={
                     "status": "success",
                     "view_id": get_element_id_value(target_view),
@@ -364,7 +364,7 @@ def register_view_management_routes(api):
         except Exception as e:
             logger.error("Failed to set active view: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return routes.make_response(
+            return make_response(
                 data={"error": str(e), "traceback": error_trace}, status=500
             )
 

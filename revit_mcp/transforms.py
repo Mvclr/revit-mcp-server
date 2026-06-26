@@ -4,7 +4,7 @@ Transforms Module for Revit MCP
 Handles move, copy, rotate, and mirror operations on elements
 """
 
-from utils import get_element_id_value, make_element_id, suppress_warnings
+from utils import make_response, get_element_id_value, make_element_id, suppress_warnings
 from pyrevit import routes, revit, DB
 from System.Collections.Generic import List
 import json
@@ -25,7 +25,7 @@ def register_transform_routes(api):
         """Move, copy, rotate, or mirror elements."""
         try:
             if not doc:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No active Revit document"}, status=503
                 )
 
@@ -35,17 +35,17 @@ def register_transform_routes(api):
             operation = data.get("operation")
 
             if not element_ids:
-                return routes.make_response(
+                return make_response(
                     data={"error": "element_ids is required and must not be empty"},
                     status=400,
                 )
             if not operation:
-                return routes.make_response(
+                return make_response(
                     data={"error": "operation is required (move, copy, rotate, mirror)"},
                     status=400,
                 )
             if operation not in ("move", "copy", "rotate", "mirror"):
-                return routes.make_response(
+                return make_response(
                     data={"error": "Invalid operation '{}'. Use: move, copy, rotate, mirror".format(operation)},
                     status=400,
                 )
@@ -56,13 +56,13 @@ def register_transform_routes(api):
                 elem_id = make_element_id(eid)
                 elem = doc.GetElement(elem_id)
                 if not elem:
-                    return routes.make_response(
+                    return make_response(
                         data={"error": "Element {} not found".format(eid)},
                         status=404,
                     )
                 # Check if pinned
                 if hasattr(elem, "Pinned") and elem.Pinned:
-                    return routes.make_response(
+                    return make_response(
                         data={"error": "Element {} is pinned — unpin it first using modify_element before transforming.".format(eid)},
                         status=500,
                     )
@@ -79,7 +79,7 @@ def register_transform_routes(api):
                     vector = data.get("vector")
                     if not vector:
                         t.RollBack()
-                        return routes.make_response(
+                        return make_response(
                             data={"error": "vector is required for move operation"},
                             status=400,
                         )
@@ -95,7 +95,7 @@ def register_transform_routes(api):
                     vector = data.get("vector")
                     if not vector:
                         t.RollBack()
-                        return routes.make_response(
+                        return make_response(
                             data={"error": "vector is required for copy operation"},
                             status=400,
                         )
@@ -117,13 +117,13 @@ def register_transform_routes(api):
                     angle = data.get("angle")
                     if not axis_point:
                         t.RollBack()
-                        return routes.make_response(
+                        return make_response(
                             data={"error": "axis_point is required for rotate operation"},
                             status=400,
                         )
                     if angle is None:
                         t.RollBack()
-                        return routes.make_response(
+                        return make_response(
                             data={"error": "angle is required for rotate operation"},
                             status=400,
                         )
@@ -148,7 +148,7 @@ def register_transform_routes(api):
                     mirror_plane = data.get("mirror_plane")
                     if not mirror_plane:
                         t.RollBack()
-                        return routes.make_response(
+                        return make_response(
                             data={"error": "mirror_plane is required for mirror operation"},
                             status=400,
                         )
@@ -187,7 +187,7 @@ def register_transform_routes(api):
                 if operation == "copy" and new_element_ids:
                     result["new_element_ids"] = new_element_ids
 
-                return routes.make_response(data=result)
+                return make_response(data=result)
 
             except Exception as tx_error:
                 if t.HasStarted() and not t.HasEnded():
@@ -197,7 +197,7 @@ def register_transform_routes(api):
         except Exception as e:
             logger.error("Failed to transform elements: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return routes.make_response(
+            return make_response(
                 data={"error": str(e), "traceback": error_trace}, status=500
             )
 

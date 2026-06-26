@@ -11,6 +11,7 @@ from pyrevit import routes, revit, DB
 import json
 import os
 import logging
+from utils import make_response
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +34,7 @@ def register_document_routes(api):
         """
         try:
             if not doc:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No active Revit document"}, status=503
                 )
 
@@ -70,7 +71,7 @@ def register_document_routes(api):
                 save_opts.OverwriteExistingFile = overwrite
                 model_path = DB.ModelPathUtils.ConvertUserVisiblePathToModelPath(file_path)
                 doc.SaveAs(model_path, save_opts)
-                return routes.make_response(data={
+                return make_response(data={
                     "status": "success",
                     "operation": "save_as",
                     "file_path": file_path,
@@ -78,7 +79,7 @@ def register_document_routes(api):
                 })
 
             if not path_on_disk:
-                return routes.make_response(
+                return make_response(
                     data={
                         "error": "Document has never been saved — provide a file_path to save it (e.g. C:\\\\Models\\\\ESB.rvt)."
                     },
@@ -87,7 +88,7 @@ def register_document_routes(api):
 
             # Save in place
             doc.Save()
-            return routes.make_response(data={
+            return make_response(data={
                 "status": "success",
                 "operation": "save",
                 "file_path": path_on_disk,
@@ -96,7 +97,7 @@ def register_document_routes(api):
 
         except Exception as e:
             logger.error("save_document failed: {}".format(str(e)))
-            return routes.make_response(
+            return make_response(
                 data={"error": str(e)}, status=500
             )
 

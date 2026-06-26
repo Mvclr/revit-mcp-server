@@ -1,9 +1,178 @@
 # -*- coding: utf-8 -*-
-from pyrevit import DB
+from pyrevit import DB, routes
 import traceback
 import logging
 
 logger = logging.getLogger(__name__)
+
+RESPONSE_SCHEMA_VERSION = "1.0"
+RESPONSE_SOURCE_NATIVE = "native_route"
+
+
+def _as_dict(value):
+    if isinstance(value, dict):
+        return value
+    if value is None:
+        return {}
+    return {"value": value}
+
+
+def _as_warning_list(warnings):
+    if warnings is None:
+        return []
+    if isinstance(warnings, list):
+        return [str(item) for item in warnings]
+    return [str(warnings)]
+
+
+def _as_error_list(errors):
+    if errors is None:
+        return []
+    if isinstance(errors, list):
+        return [item if isinstance(item, dict) else _error_object(str(item)) for item in errors]
+    return [errors if isinstance(errors, dict) else _error_object(str(errors))]
+
+
+def _metadata(metadata, http_status):
+    result = {}
+    if isinstance(metadata, dict):
+        result.update(metadata)
+    result["schema_version"] = RESPONSE_SCHEMA_VERSION
+    result.setdefault("source", RESPONSE_SOURCE_NATIVE)
+    result["http_status"] = http_status
+    return result
+
+
+def _error_object(message, code="unknown_error", details=None, traceback_text=None,
+                  recoverable=False, source="revit_api"):
+    error = {
+        "code": code or "unknown_error",
+        "message": str(message),
+        "details": _as_dict(details),
+        "recoverable": bool(recoverable),
+        "source": source,
+    }
+    if traceback_text:
+        error["traceback"] = str(traceback_text)
+    return error
+
+
+def _is_standard_response(data):
+    if not isinstance(data, dict):
+        return False
+    required = set(["status", "message", "data", "warnings", "errors", "metadata"])
+    if not required.issubset(set(data.keys())):
+        return False
+    metadata = data.get("metadata")
+    return isinstance(metadata, dict) and metadata.get("schema_version") == RESPONSE_SCHEMA_VERSION
+
+
+def make_success(data=None, message="Operation completed successfully.",
+                 warnings=None, metadata=None, http_status=200):
+    return routes.make_response(data={
+        "status": "success",
+        "message": str(message or "Operation completed successfully."),
+        "data": _as_dict(data),
+        "warnings": _as_warning_list(warnings),
+        "errors": [],
+        "metadata": _metadata(metadata, http_status),
+    }, status=http_status)
+
+
+def make_warning(message, data=None, warnings=None, errors=None, metadata=None,
+                 http_status=200):
+    return routes.make_response(data={
+        "status": "warning",
+        "message": str(message),
+        "data": _as_dict(data),
+        "warnings": _as_warning_list(warnings),
+        "errors": _as_error_list(errors),
+        "metadata": _metadata(metadata, http_status),
+    }, status=http_status)
+
+
+def make_error(message, code="unknown_error", details=None, errors=None,
+               metadata=None, traceback=None, recoverable=False, http_status=500):
+    error_items = _as_error_list(errors)
+    if not error_items:
+        error_items = [_error_object(
+            message,
+            code=code,
+            details=details,
+            traceback_text=traceback,
+            recoverable=recoverable,
+        )]
+    return routes.make_response(data={
+        "status": "error",
+        "message": str(message),
+        "data": {},
+        "warnings": [],
+        "errors": error_items,
+        "metadata": _metadata(metadata, http_status),
+    }, status=http_status)
+
+
+def normalize_response_data(data, http_status=200, metadata=None):
+    if _is_standard_response(data):
+        normalized = dict(data)
+        normalized["metadata"] = _metadata(normalized.get("metadata"), http_status)
+        return normalized
+
+    metadata = _metadata(metadata, http_status)
+    data_dict = _as_dict(data)
+    has_error = "error" in data_dict or str(data_dict.get("status", "")).lower() in (
+        "error",
+        "failed",
+        "failure",
+        "exception",
+        "unhealthy",
+    )
+    if has_error or http_status >= 400:
+        message = data_dict.get("error") or data_dict.get("message") or "Request failed."
+        traceback_text = data_dict.get("traceback")
+        details = dict(data_dict)
+        details.pop("error", None)
+        details.pop("message", None)
+        details.pop("traceback", None)
+        return {
+            "status": "error",
+            "message": str(message),
+            "data": {},
+            "warnings": [],
+            "errors": [_error_object(
+                message,
+                code=data_dict.get("code") or "route_error",
+                details=details,
+                traceback_text=traceback_text,
+                recoverable=http_status in (400, 404, 409, 503),
+            )],
+            "metadata": metadata,
+        }
+
+    message = data_dict.get("message") or "Operation completed successfully."
+    warnings = data_dict.get("warnings")
+    payload = dict(data_dict)
+    payload.pop("status", None)
+    payload.pop("message", None)
+    payload.pop("warnings", None)
+    return {
+        "status": "success",
+        "message": str(message),
+        "data": payload,
+        "warnings": _as_warning_list(warnings),
+        "errors": [],
+        "metadata": metadata,
+    }
+
+
+def make_response(data=None, status=200):
+    """Compatibility wrapper that standardizes existing route response payloads."""
+    normalized = normalize_response_data(data, http_status=status, metadata={
+        "source": "legacy_adapter",
+        "legacy_shape": True,
+        "migration_notice": "Route returned legacy response shape.",
+    })
+    return routes.make_response(data=normalized, status=status)
 
 
 class _FailureSwallower(DB.IFailuresPreprocessor):

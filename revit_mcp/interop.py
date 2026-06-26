@@ -4,7 +4,7 @@ Interop Module for Revit MCP
 Handles IFC export and external file linking/importing
 """
 
-from utils import get_element_name, get_element_id_value, suppress_warnings
+from utils import make_response, get_element_name, get_element_id_value, suppress_warnings
 from pyrevit import routes, revit, DB
 import clr
 import json
@@ -25,7 +25,7 @@ def register_interop_routes(api):
         """Export the model to IFC format."""
         try:
             if not doc:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No active Revit document"}, status=503
                 )
 
@@ -33,13 +33,13 @@ def register_interop_routes(api):
 
             file_path = data.get("file_path")
             if not file_path:
-                return routes.make_response(
+                return make_response(
                     data={"error": "file_path is required (must end in .ifc)"},
                     status=400,
                 )
 
             if not file_path.lower().endswith(".ifc"):
-                return routes.make_response(
+                return make_response(
                     data={"error": "file_path must end in .ifc"},
                     status=400,
                 )
@@ -56,7 +56,7 @@ def register_interop_routes(api):
                 try:
                     os.makedirs(output_dir)
                 except Exception as dir_err:
-                    return routes.make_response(
+                    return make_response(
                         data={"error": "Cannot create output directory: {}".format(str(dir_err))},
                         status=500,
                     )
@@ -108,7 +108,7 @@ def register_interop_routes(api):
             except Exception:
                 pass
 
-            return routes.make_response(
+            return make_response(
                 data={
                     "status": "success",
                     "file_path": file_path,
@@ -121,7 +121,7 @@ def register_interop_routes(api):
         except Exception as e:
             logger.error("Failed to export IFC: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return routes.make_response(
+            return make_response(
                 data={"error": str(e), "traceback": error_trace}, status=500
             )
 
@@ -130,7 +130,7 @@ def register_interop_routes(api):
         """Link or import an external file."""
         try:
             if not doc:
-                return routes.make_response(
+                return make_response(
                     data={"error": "No active Revit document"}, status=503
                 )
 
@@ -138,13 +138,13 @@ def register_interop_routes(api):
 
             file_path = data.get("file_path")
             if not file_path:
-                return routes.make_response(
+                return make_response(
                     data={"error": "file_path is required"},
                     status=400,
                 )
 
             if not os.path.exists(file_path):
-                return routes.make_response(
+                return make_response(
                     data={"error": "File not found at the specified path."},
                     status=500,
                 )
@@ -209,14 +209,14 @@ def register_interop_routes(api):
 
                 else:
                     t.RollBack()
-                    return routes.make_response(
+                    return make_response(
                         data={"error": "Unsupported file type '{}'. Supported: DWG, DXF, DGN, SAT, SKP, 3DM, RVT".format(file_ext)},
                         status=400,
                     )
 
                 t.Commit()
 
-                return routes.make_response(
+                return make_response(
                     data={
                         "status": "success",
                         "element_id": result_id,
@@ -237,7 +237,7 @@ def register_interop_routes(api):
         except Exception as e:
             logger.error("Failed to link file: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return routes.make_response(
+            return make_response(
                 data={"error": str(e), "traceback": error_trace}, status=500
             )
 

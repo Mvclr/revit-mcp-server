@@ -7,6 +7,8 @@ import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from .response_contract import is_standard_response
+
 
 DEFAULT_JSON_LIMIT = 12000
 DEFAULT_TABLE_LIMIT = 50
@@ -53,6 +55,8 @@ def render_response(
         return response
     if not isinstance(response, Mapping):
         return response
+    if is_standard_response(response):
+        return _render_standard_response(response, title, include_json)
     if _is_error_response(response):
         return render_error(response)
 
@@ -122,6 +126,62 @@ def render_error(response: Mapping[str, Any], include_traceback: str | bool = "a
         lines.append(RAW_DATA_HEADING)
         lines.append("")
         lines.append(render_json_details(extra))
+    return "\n".join(lines)
+
+
+def _render_standard_response(
+    response: Mapping[str, Any],
+    title: str | None,
+    include_json: str | bool,
+) -> str:
+    status = str(response.get("status", "success"))
+    message = str(response.get("message") or "Operation completed successfully.")
+    data = response.get("data") if isinstance(response.get("data"), Mapping) else {}
+    warnings = response.get("warnings") if isinstance(response.get("warnings"), list) else []
+    errors = response.get("errors") if isinstance(response.get("errors"), list) else []
+    metadata = response.get("metadata") if isinstance(response.get("metadata"), Mapping) else {}
+
+    if status == "error":
+        lines = ["## Error", "", message]
+    else:
+        heading = title or _infer_standard_title(response)
+        lines = ["## {}".format(heading), "", message]
+
+    if warnings:
+        lines.extend(["", "### Warnings", ""])
+        lines.extend("- {}".format(item) for item in warnings)
+
+    if errors:
+        lines.extend(["", "### Errors", ""])
+        for error in errors:
+            if isinstance(error, Mapping):
+                code = error.get("code", "unknown_error")
+                error_message = error.get("message", "Unknown error")
+                lines.append("- {}: {}".format(code, error_message))
+            else:
+                lines.append("- {}".format(error))
+
+    for table_spec in _infer_standard_tables(data):
+        table_text = render_table(
+            table_spec.get("rows", []),
+            table_spec.get("columns") or [],
+            max_rows=table_spec.get("max_rows", DEFAULT_TABLE_LIMIT),
+        )
+        if table_text:
+            lines.extend(["", "### {}".format(table_spec["title"]), "", table_text])
+
+    if metadata.get("source") == "legacy_adapter":
+        lines.extend(["", "_Legacy route response normalized by adapter._"])
+
+    if _should_include_standard_json(response, include_json):
+        raw = {
+            "data": data,
+            "warnings": warnings,
+            "errors": errors,
+            "metadata": metadata,
+        }
+        lines.extend(["", RAW_DATA_HEADING, "", render_json_details(raw)])
+
     return "\n".join(lines)
 
 
@@ -278,6 +338,54 @@ def _infer_title(response: Mapping[str, Any]) -> str:
     if "parameters" in response:
         return "Category Parameters"
     return "Result"
+
+
+def _infer_standard_title(response: Mapping[str, Any]) -> str:
+    metadata = response.get("metadata") if isinstance(response.get("metadata"), Mapping) else {}
+    endpoint = metadata.get("endpoint")
+    if endpoint:
+        return _label(str(endpoint))
+    return "Result"
+
+
+def _infer_standard_tables(data: Mapping[str, Any]) -> list[dict[str, Any]]:
+    tables = []
+    items = data.get("items")
+    if isinstance(items, list) and items and all(isinstance(row, Mapping) for row in items):
+        columns = _stable_columns(items)
+        if columns:
+            tables.append({"title": "Items", "rows": items, "columns": columns})
+    for key in ("created", "deleted", "succeeded", "failed", "skipped"):
+        value = data.get(key)
+        if isinstance(value, list) and value and all(isinstance(row, Mapping) for row in value):
+            columns = _stable_columns(value)
+            if columns:
+                tables.append({"title": _label(key), "rows": value, "columns": columns})
+    item = data.get("item")
+    if isinstance(item, Mapping):
+        rows = [
+            {"field": key, "value": value}
+            for key, value in sorted(item.items())
+            if not isinstance(value, (Mapping, list, tuple))
+        ]
+        if rows:
+            tables.append({"title": "Item", "rows": rows, "columns": ["field", "value"]})
+    return tables
+
+
+def _should_include_standard_json(response: Mapping[str, Any], include_json: str | bool) -> bool:
+    if include_json is True:
+        return True
+    if include_json is False:
+        return False
+    if include_json != "auto":
+        raise ValueError("include_json must be True, False, or 'auto'")
+    status = response.get("status")
+    data = response.get("data") if isinstance(response.get("data"), Mapping) else {}
+    warnings = response.get("warnings") if isinstance(response.get("warnings"), list) else []
+    errors = response.get("errors") if isinstance(response.get("errors"), list) else []
+    metadata = response.get("metadata") if isinstance(response.get("metadata"), Mapping) else {}
+    return bool(data or warnings or errors or status != "success" or metadata.get("source") == "legacy_adapter")
 
 
 def _summary_lines(response: Mapping[str, Any], summary: str | None = None) -> list[str]:
