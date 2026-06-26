@@ -6,4 +6,12 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "mcp[cli]>=1.9.0",
+    "pillow>=10.0.0",
+    "pyinstaller>=6.0.0",
+    "pystray>=0.19.5",
+]
+
+[tool.pytest.ini_options]
+markers = [
+    "build: tests that invoke local packaging tools and may be slow",
 ]

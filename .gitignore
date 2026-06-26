@@ -3,6 +3,10 @@ __pycache__/
 *.py[oc]
 build/
 dist/
+packaging/build/
+packaging/dist/
+packaging/*.spec.bak
+*.exe
 wheels/
 *.egg-info
 
