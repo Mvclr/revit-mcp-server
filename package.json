@@ -1,0 +1,5 @@
+{
+  "scripts": {
+    "test:coverage": ".venv\\\\Scripts\\\\python.exe scripts/test_coverage.py"
+  }
+}

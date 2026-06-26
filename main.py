@@ -5,7 +5,7 @@ import httpx
 import anyio
 from mcp.server.fastmcp import FastMCP, Image, Context
 import base64
-from typing import Optional, Dict, Any, Union
+from typing import Optional, Dict, Any, Union, Literal
 
 # Create a generic MCP server for interacting with Revit
 # Use stateless_http=True and json_response=True for better compatibility
@@ -37,6 +37,14 @@ def _get_client() -> httpx.AsyncClient:
             limits=httpx.Limits(max_keepalive_connections=10, max_connections=20),
         )
     return _http_client
+
+
+async def close_http_client() -> None:
+    """Close the shared Revit HTTP client if it was opened."""
+    global _http_client
+    if _http_client is not None and not _http_client.is_closed:
+        await _http_client.aclose()
+    _http_client = None
 
 
 async def revit_get(endpoint: str, ctx: Context = None, **kwargs) -> Union[Dict, str]:
@@ -122,17 +130,61 @@ async def run_combined_async():
     await server.serve()
 
 
+Transport = Literal["stdio", "sse", "streamable-http", "combined"]
+
+
+def parse_transport(argv: list[str]) -> Transport:
+    if "--sse" in argv:
+        return "sse"
+    if "--http" in argv or "--streamable-http" in argv:
+        return "streamable-http"
+    if "--combined" in argv:
+        return "combined"
+    return "stdio"
+
+
+async def run_transport_async(transport: Transport) -> None:
+    try:
+        if transport == "stdio":
+            await mcp.run_stdio_async()
+        elif transport == "sse":
+            await mcp.run_sse_async()
+        elif transport == "streamable-http":
+            await mcp.run_streamable_http_async()
+        elif transport == "combined":
+            await run_combined_async()
+        else:
+            raise ValueError(f"Unknown transport: {transport}")
+    finally:
+        await close_http_client()
+
+
+def _maybe_print_stdio_hint(transport: Transport) -> None:
+    if transport == "stdio" and sys.stdin.isatty():
+        print(
+            "Starting stdio MCP server; waiting for an MCP client. "
+            "Use --streamable-http for HTTP clients.",
+            file=sys.stderr,
+        )
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    transport = parse_transport(sys.argv[1:] if argv is None else argv)
+
+    try:
+        _maybe_print_stdio_hint(transport)
+        if transport == "combined":
+            print(
+                "Starting combined server with SSE (/sse, /messages/) and "
+                "streamable-http (/mcp) endpoints...",
+                file=sys.stderr,
+            )
+        anyio.run(run_transport_async, transport)
+        return 0
+    except KeyboardInterrupt:
+        print("Shutdown requested; exiting.", file=sys.stderr)
+        return 0
+
+
 if __name__ == "__main__":
-    transport = "stdio"
-
-    if "--sse" in sys.argv:
-        transport = "sse"
-    elif "--http" in sys.argv or "--streamable-http" in sys.argv:
-        transport = "streamable-http"
-    elif "--combined" in sys.argv:
-        # Run both SSE and streamable-http transports simultaneously
-        print("Starting combined server with SSE (/sse, /messages/) and streamable-http (/mcp) endpoints...")
-        anyio.run(run_combined_async)
-        sys.exit(0)
-
-    mcp.run(transport=transport)
+    sys.exit(main())
