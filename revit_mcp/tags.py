@@ -4,7 +4,7 @@ Tags Module for Revit MCP
 Handles element tagging with annotation symbols
 """
 
-from utils import make_response, get_element_name, get_element_id_value, make_element_id, suppress_warnings
+from utils import make_success, get_element_name, get_element_id_value, make_element_id, suppress_warnings
 from pyrevit import routes, revit, DB
 import json
 import traceback
@@ -23,17 +23,17 @@ def register_tag_routes(api):
         """Tag elements with annotation symbols in a view."""
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             data = json.loads(request.data) if isinstance(request.data, str) else request.data
 
             element_ids = data.get("element_ids", [])
             if not element_ids:
-                return make_response(
+                return make_success(
                     data={"error": "element_ids is required and must not be empty"},
-                    status=400,
+                    http_status=400,
                 )
 
             # Find the view
@@ -51,9 +51,9 @@ def register_tag_routes(api):
                         target_view = v
                         break
                 if not target_view:
-                    return make_response(
+                    return make_success(
                         data={"error": "View '{}' not found".format(view_name)},
-                        status=404,
+                        http_status=404,
                     )
             else:
                 target_view = doc.ActiveView
@@ -219,7 +219,7 @@ def register_tag_routes(api):
 
                 t.Commit()
 
-                return make_response(
+                return make_success(
                     data={
                         "status": "success",
                         "tagged_count": len(tagged_ids),
@@ -241,8 +241,8 @@ def register_tag_routes(api):
         except Exception as e:
             logger.error("Failed to tag elements: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     logger.info("Tag routes registered successfully")

@@ -4,7 +4,7 @@ MEP Module for Revit MCP
 Handles duct, pipe, and MEP system creation
 """
 
-from utils import make_response, get_element_name, get_element_id_value, make_element_id, suppress_warnings
+from utils import make_success, get_element_name, get_element_id_value, make_element_id, suppress_warnings
 from pyrevit import routes, revit, DB
 import json
 import traceback
@@ -23,8 +23,8 @@ def register_mep_routes(api):
         """Create a duct between two points."""
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             data = json.loads(request.data) if isinstance(request.data, str) else request.data
@@ -32,9 +32,9 @@ def register_mep_routes(api):
             start_point = data.get("start_point")
             end_point = data.get("end_point")
             if not start_point or not end_point:
-                return make_response(
+                return make_success(
                     data={"error": "start_point and end_point are required"},
-                    status=400,
+                    http_status=400,
                 )
 
             # Convert points
@@ -58,9 +58,9 @@ def register_mep_routes(api):
             )
 
             if not duct_types:
-                return make_response(
+                return make_success(
                     data={"error": "No duct types available — load a mechanical template or family first."},
-                    status=500,
+                    http_status=500,
                 )
 
             target_duct_type = None
@@ -71,12 +71,12 @@ def register_mep_routes(api):
                         break
                 if not target_duct_type:
                     available = [get_element_name(dt) for dt in duct_types]
-                    return make_response(
+                    return make_success(
                         data={
                             "error": "Duct type '{}' not found".format(duct_type_name),
                             "available_duct_types": available,
                         },
-                        status=404,
+                        http_status=404,
                     )
             else:
                 target_duct_type = duct_types[0]
@@ -119,9 +119,9 @@ def register_mep_routes(api):
                 target_level = min(levels, key=lambda lv: abs(lv.Elevation - z_elev))
 
             if not target_level:
-                return make_response(
+                return make_success(
                     data={"error": "No levels found in the project"},
-                    status=500,
+                    http_status=500,
                 )
 
             t = DB.Transaction(doc, "Create Duct via MCP")
@@ -161,7 +161,7 @@ def register_mep_routes(api):
 
                 t.Commit()
 
-                return make_response(
+                return make_success(
                     data={
                         "status": "success",
                         "duct_id": get_element_id_value(duct),
@@ -180,8 +180,8 @@ def register_mep_routes(api):
         except Exception as e:
             logger.error("Failed to create duct: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     @api.route("/create_pipe/", methods=["POST"])
@@ -189,8 +189,8 @@ def register_mep_routes(api):
         """Create a pipe between two points."""
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             data = json.loads(request.data) if isinstance(request.data, str) else request.data
@@ -198,9 +198,9 @@ def register_mep_routes(api):
             start_point = data.get("start_point")
             end_point = data.get("end_point")
             if not start_point or not end_point:
-                return make_response(
+                return make_success(
                     data={"error": "start_point and end_point are required"},
-                    status=400,
+                    http_status=400,
                 )
 
             start = DB.XYZ(
@@ -223,9 +223,9 @@ def register_mep_routes(api):
             )
 
             if not pipe_types:
-                return make_response(
+                return make_success(
                     data={"error": "No pipe types available — load a plumbing template or family first."},
-                    status=500,
+                    http_status=500,
                 )
 
             target_pipe_type = None
@@ -236,12 +236,12 @@ def register_mep_routes(api):
                         break
                 if not target_pipe_type:
                     available = [get_element_name(pt) for pt in pipe_types]
-                    return make_response(
+                    return make_success(
                         data={
                             "error": "Pipe type '{}' not found".format(pipe_type_name),
                             "available_pipe_types": available,
                         },
-                        status=404,
+                        http_status=404,
                     )
             else:
                 target_pipe_type = pipe_types[0]
@@ -283,9 +283,9 @@ def register_mep_routes(api):
                 target_level = min(levels, key=lambda lv: abs(lv.Elevation - z_elev))
 
             if not target_level:
-                return make_response(
+                return make_success(
                     data={"error": "No levels found in the project"},
-                    status=500,
+                    http_status=500,
                 )
 
             t = DB.Transaction(doc, "Create Pipe via MCP")
@@ -312,7 +312,7 @@ def register_mep_routes(api):
 
                 t.Commit()
 
-                return make_response(
+                return make_success(
                     data={
                         "status": "success",
                         "pipe_id": get_element_id_value(pipe),
@@ -331,8 +331,8 @@ def register_mep_routes(api):
         except Exception as e:
             logger.error("Failed to create pipe: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     @api.route("/create_mep_system/", methods=["POST"])
@@ -340,8 +340,8 @@ def register_mep_routes(api):
         """Create a mechanical or piping system."""
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             data = json.loads(request.data) if isinstance(request.data, str) else request.data
@@ -350,19 +350,19 @@ def register_mep_routes(api):
             system_name = data.get("system_name")
 
             if not system_type:
-                return make_response(
+                return make_success(
                     data={"error": "system_type is required (mechanical or piping)"},
-                    status=400,
+                    http_status=400,
                 )
             if not system_name:
-                return make_response(
+                return make_success(
                     data={"error": "system_name is required"},
-                    status=400,
+                    http_status=400,
                 )
             if system_type not in ("mechanical", "piping"):
-                return make_response(
+                return make_success(
                     data={"error": "system_type must be 'mechanical' or 'piping'"},
-                    status=400,
+                    http_status=400,
                 )
 
             # Collect element IDs if provided
@@ -375,9 +375,9 @@ def register_mep_routes(api):
                     elem_id = make_element_id(eid)
                     elem = doc.GetElement(elem_id)
                     if not elem:
-                        return make_response(
+                        return make_success(
                             data={"error": "Element {} not found".format(eid)},
-                            status=404,
+                            http_status=404,
                         )
 
             t = DB.Transaction(doc, "Create MEP System via MCP")
@@ -389,12 +389,12 @@ def register_mep_routes(api):
 
                 if not element_ids:
                     t.RollBack()
-                    return make_response(
+                    return make_success(
                         data={
                             "error": "element_ids is required. Provide IDs of ducts/pipes to group into a system.",
                             "hint": "Create ducts or pipes first, then group them.",
                         },
-                        status=400,
+                        http_status=400,
                     )
 
                 # Find existing MEP systems from the provided elements
@@ -457,11 +457,11 @@ def register_mep_routes(api):
                             )
                     else:
                         t.RollBack()
-                        return make_response(
+                        return make_success(
                             data={
                                 "error": "All connectors are already assigned to systems and could not be renamed.",
                             },
-                            status=500,
+                            http_status=500,
                         )
 
                 # Set system name
@@ -473,7 +473,7 @@ def register_mep_routes(api):
                 t.Commit()
 
                 if new_system:
-                    return make_response(
+                    return make_success(
                         data={
                             "status": "success",
                             "system_id": get_element_id_value(new_system),
@@ -484,9 +484,9 @@ def register_mep_routes(api):
                         }
                     )
                 else:
-                    return make_response(
+                    return make_success(
                         data={"error": "Failed to create {} system".format(system_type)},
-                        status=500,
+                        http_status=500,
                     )
 
             except Exception as tx_error:
@@ -497,8 +497,8 @@ def register_mep_routes(api):
         except Exception as e:
             logger.error("Failed to create MEP system: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     logger.info("MEP routes registered successfully")

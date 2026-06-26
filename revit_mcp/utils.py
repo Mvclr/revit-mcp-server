@@ -69,10 +69,36 @@ def _is_standard_response(data):
 
 def make_success(data=None, message="Operation completed successfully.",
                  warnings=None, metadata=None, http_status=200):
+    data_dict = _as_dict(data)
+    status = str(data_dict.get("status", "")).lower()
+    if "error" in data_dict or status in ("error", "failed", "failure", "exception", "unhealthy") or http_status >= 400:
+        error_message = data_dict.get("error") or data_dict.get("message") or message
+        details = dict(data_dict)
+        details.pop("error", None)
+        details.pop("message", None)
+        traceback_text = details.pop("traceback", None)
+        return make_error(
+            error_message,
+            code=data_dict.get("code") or _default_error_code(http_status),
+            details=details,
+            metadata=metadata,
+            traceback=traceback_text,
+            recoverable=http_status in (400, 404, 409, 503),
+            http_status=http_status,
+        )
+    if status == "warning" or _has_partial_result(data_dict):
+        return make_warning(
+            data_dict.get("message") or message,
+            data=data_dict,
+            warnings=warnings or data_dict.get("warnings") or _default_partial_warnings(data_dict),
+            errors=_errors_from_failed_items(data_dict),
+            metadata=metadata,
+            http_status=http_status,
+        )
     return routes.make_response(data={
         "status": "success",
         "message": str(message or "Operation completed successfully."),
-        "data": _as_dict(data),
+        "data": _native_data(data_dict),
         "warnings": _as_warning_list(warnings),
         "errors": [],
         "metadata": _metadata(metadata, http_status),
@@ -81,10 +107,11 @@ def make_success(data=None, message="Operation completed successfully.",
 
 def make_warning(message, data=None, warnings=None, errors=None, metadata=None,
                  http_status=200):
+    data_dict = _as_dict(data)
     return routes.make_response(data={
         "status": "warning",
         "message": str(message),
-        "data": _as_dict(data),
+        "data": _native_data(data_dict),
         "warnings": _as_warning_list(warnings),
         "errors": _as_error_list(errors),
         "metadata": _metadata(metadata, http_status),
@@ -110,6 +137,129 @@ def make_error(message, code="unknown_error", details=None, errors=None,
         "errors": error_items,
         "metadata": _metadata(metadata, http_status),
     }, status=http_status)
+
+
+def _default_error_code(http_status):
+    if http_status == 400:
+        return "missing_required_field"
+    if http_status == 404:
+        return "element_not_found"
+    if http_status == 503:
+        return "no_active_document"
+    return "route_exception"
+
+
+def _has_partial_result(data):
+    failed = data.get("failed") or data.get("fields_not_found") or data.get("properties_failed")
+    skipped = data.get("skipped")
+    failed_count = data.get("failed_count") or 0
+    skipped_count = data.get("skipped_count") or 0
+    try:
+        failed_count = int(failed_count)
+    except Exception:
+        failed_count = 0
+    try:
+        skipped_count = int(skipped_count)
+    except Exception:
+        skipped_count = 0
+    return bool(failed or skipped or failed_count > 0 or skipped_count > 0)
+
+
+def _default_partial_warnings(data):
+    warnings = []
+    if data.get("failed") or data.get("failed_count"):
+        warnings.append("Some requested operations failed.")
+    if data.get("skipped") or data.get("skipped_count"):
+        warnings.append("Some requested operations were skipped.")
+    if data.get("fields_not_found"):
+        warnings.append("Some requested fields were not found.")
+    if data.get("properties_failed"):
+        warnings.append("Some requested properties could not be set.")
+    return warnings
+
+
+def _errors_from_failed_items(data):
+    errors = []
+    failed = data.get("failed")
+    if isinstance(failed, list):
+        for item in failed:
+            if isinstance(item, dict):
+                errors.append({
+                    "code": item.get("code") or "item_failed",
+                    "message": item.get("reason") or item.get("message") or "Item failed.",
+                    "details": item,
+                    "recoverable": True,
+                    "source": "revit_api",
+                })
+    return errors
+
+
+def _native_data(data):
+    result = dict(data)
+    result.pop("status", None)
+    result.pop("message", None)
+    result.pop("warnings", None)
+    if "count" in result and "created" in result and "created_count" not in result:
+        result["created_count"] = result.pop("count")
+    if "deleted_ids" in result and "deleted" not in result:
+        result["deleted"] = [
+            {
+                "input": {"element_id": element_id},
+                "ref": {"element_id": element_id},
+                "status": "succeeded",
+                "message": "Element deleted.",
+            }
+            for element_id in result["deleted_ids"]
+        ]
+    if "deleted_count" not in result and "deleted" in result:
+        try:
+            result["deleted_count"] = len(result["deleted"])
+        except Exception:
+            pass
+    if "created_count" not in result and "created" in result:
+        try:
+            result["created_count"] = len(result["created"])
+        except Exception:
+            pass
+    if _looks_like_batch(result):
+        result.setdefault("requested_count", _requested_count(result))
+        result.setdefault("succeeded_count", _succeeded_count(result))
+        result.setdefault("failed_count", _count_list(result.get("failed")))
+        result.setdefault("skipped_count", _count_list(result.get("skipped")))
+        result.setdefault("succeeded", result.get("created") or result.get("deleted") or [])
+        result.setdefault("failed", [])
+        result.setdefault("skipped", [])
+    return result
+
+
+def _looks_like_batch(data):
+    return any(key in data for key in (
+        "created",
+        "deleted",
+        "succeeded",
+        "failed",
+        "skipped",
+        "requested_count",
+        "failed_count",
+        "skipped_count",
+    ))
+
+
+def _count_list(value):
+    if isinstance(value, list):
+        return len(value)
+    return 0
+
+
+def _succeeded_count(data):
+    for key in ("succeeded", "created", "deleted"):
+        if isinstance(data.get(key), list):
+            return len(data[key])
+    return 0
+
+
+def _requested_count(data):
+    return _succeeded_count(data) + _count_list(data.get("failed")) + _count_list(data.get("skipped"))
 
 
 def normalize_response_data(data, http_status=200, metadata=None):

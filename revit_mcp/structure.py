@@ -4,7 +4,7 @@ Structure Module for Revit MCP
 Handles grid creation and structural framing placement
 """
 
-from utils import make_response, get_element_name, find_family_symbol_safely, get_element_id_value, suppress_warnings
+from utils import make_success, get_element_name, find_family_symbol_safely, get_element_id_value, suppress_warnings
 from pyrevit import routes, revit, DB
 import json
 import traceback
@@ -23,21 +23,21 @@ def register_structure_routes(api):
         """Create grid lines in the Revit model."""
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             if not request or not request.data:
-                return make_response(
-                    data={"error": "No data provided"}, status=400
+                return make_success(
+                    data={"error": "No data provided"}, http_status=400
                 )
 
             data = json.loads(request.data) if isinstance(request.data, str) else request.data
 
             grids = data.get("grids", [])
             if not grids:
-                return make_response(
-                    data={"error": "No grids provided"}, status=400
+                return make_success(
+                    data={"error": "No grids provided"}, http_status=400
                 )
 
             t = DB.Transaction(doc, "Create Grids via MCP")
@@ -94,7 +94,7 @@ def register_structure_routes(api):
                     "s" if len(created) != 1 else ""
                 )
 
-                return make_response(
+                return make_success(
                     data={
                         "status": "success",
                         "created": created,
@@ -111,8 +111,8 @@ def register_structure_routes(api):
         except Exception as e:
             logger.error("Failed to create grids: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     @api.route("/create_framing/", methods=["POST"])
@@ -120,21 +120,21 @@ def register_structure_routes(api):
         """Create structural framing (beams) in the Revit model."""
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             if not request or not request.data:
-                return make_response(
-                    data={"error": "No data provided"}, status=400
+                return make_success(
+                    data={"error": "No data provided"}, http_status=400
                 )
 
             data = json.loads(request.data) if isinstance(request.data, str) else request.data
 
             elements = data.get("elements", [])
             if not elements:
-                return make_response(
-                    data={"error": "No elements provided"}, status=400
+                return make_success(
+                    data={"error": "No elements provided"}, http_status=400
                 )
 
             # Find structural framing types
@@ -146,9 +146,9 @@ def register_structure_routes(api):
             )
 
             if not framing_symbols or len(framing_symbols) == 0:
-                return make_response(
+                return make_success(
                     data={"error": "No structural framing types found — load beam families into the project"},
-                    status=404,
+                    http_status=404,
                 )
 
             # Get available levels
@@ -274,7 +274,7 @@ def register_structure_routes(api):
                     level_msg,
                 )
 
-                return make_response(
+                return make_success(
                     data={
                         "status": "success",
                         "created": created,
@@ -291,8 +291,8 @@ def register_structure_routes(api):
         except Exception as e:
             logger.error("Failed to create framing: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     logger.info("Structure routes registered successfully")

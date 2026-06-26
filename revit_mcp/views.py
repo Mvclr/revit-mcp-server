@@ -4,7 +4,7 @@ Views Module for Revit MCP
 Handles view export and image generation functionality
 """
 
-from utils import make_error, make_response, make_success, get_element_id_value
+from utils import make_error, make_success, get_element_id_value
 from pyrevit import routes, revit, DB
 import tempfile
 import os
@@ -96,26 +96,26 @@ def register_views_routes(api):
                     except:
                         continue
 
-                return make_response(
+                return make_success(
                     data={
                         "error": "View '{}' not found".format(view_name),
                         "available_views": available_views[
                             :20
                         ],  # Limit to first 20 for readability
                     },
-                    status=404,
+                    http_status=404,
                 )
 
             # Check if view can be exported
             try:
                 if hasattr(target_view, "IsTemplate") and target_view.IsTemplate:
-                    return make_response(
-                        data={"error": "Cannot export view templates"}, status=400
+                    return make_success(
+                        data={"error": "Cannot export view templates"}, http_status=400
                     )
 
                 if target_view.ViewType == DB.ViewType.Internal:
-                    return make_response(
-                        data={"error": "Cannot export internal views"}, status=400
+                    return make_success(
+                        data={"error": "Cannot export internal views"}, http_status=400
                     )
             except Exception as e:
                 logger.warning("Could not check view properties: {}".format(str(e)))
@@ -151,14 +151,14 @@ def register_views_routes(api):
                 matching_files.sort(key=lambda x: os.path.getctime(x), reverse=True)
             except Exception as e:
                 logger.error("Could not list exported files: {}".format(str(e)))
-                return make_response(
-                    data={"error": "Could not access export folder"}, status=500
+                return make_success(
+                    data={"error": "Could not access export folder"}, http_status=500
                 )
 
             if not matching_files:
-                return make_response(
+                return make_success(
                     data={"error": "Export failed - no image file was created"},
-                    status=500,
+                    http_status=500,
                 )
 
             exported_file = matching_files[0]
@@ -179,8 +179,8 @@ def register_views_routes(api):
 
             except Exception as e:
                 logger.error("Could not read/encode image file: {}".format(str(e)))
-                return make_response(
-                    data={"error": "Could not read exported image file"}, status=500
+                return make_success(
+                    data={"error": "Could not read exported image file"}, http_status=500
                 )
             finally:
                 # Clean up the file
@@ -193,7 +193,7 @@ def register_views_routes(api):
                         "Could not clean up temporary file: {}".format(str(e))
                     )
 
-            return make_response(
+            return make_success(
                 data={
                     "image_data": encoded_data,
                     "content_type": "image/png",
@@ -205,8 +205,8 @@ def register_views_routes(api):
 
         except Exception as e:
             logger.error("Failed to export view '{}': {}".format(view_name, str(e)))
-            return make_response(
-                data={"error": "Failed to export view: {}".format(str(e))}, status=500
+            return make_success(
+                data={"error": "Failed to export view: {}".format(str(e))}, http_status=500
             )
 
     @api.route("/list_views/", methods=["GET"])
@@ -219,8 +219,8 @@ def register_views_routes(api):
         """
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             logger.info("Listing all exportable views")

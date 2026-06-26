@@ -4,7 +4,7 @@ Placement Module for Revit MCP
 Handles family placement and element creation functionality
 """
 
-from utils import make_error, make_response, make_success, get_element_name, find_family_symbol_safely, get_element_id_value, suppress_warnings
+from utils import make_error, make_success, get_element_name, find_family_symbol_safely, get_element_id_value, suppress_warnings
 from pyrevit import routes, revit, DB
 import json
 import os
@@ -47,9 +47,9 @@ def register_placement_routes(api):
 
             # Parse request data
             if not request or not request.data:
-                return make_response(
+                return make_success(
                     data={"error": "No data provided or invalid request format"},
-                    status=400,
+                    http_status=400,
                 )
 
             # Parse JSON if needed
@@ -58,18 +58,18 @@ def register_placement_routes(api):
                 try:
                     data = json.loads(request.data)
                 except Exception as json_err:
-                    return make_response(
+                    return make_success(
                         data={"error": "Invalid JSON format: {}".format(str(json_err))},
-                        status=400,
+                        http_status=400,
                     )
             else:
                 data = request.data
 
             # Validate data structure
             if not data or not isinstance(data, dict):
-                return make_response(
+                return make_success(
                     data={"error": "Invalid data format - expected JSON object"},
-                    status=400,
+                    http_status=400,
                 )
 
             # Extract required fields
@@ -82,17 +82,17 @@ def register_placement_routes(api):
 
             # Basic validation
             if not family_name:
-                return make_response(
-                    data={"error": "No family_name provided"}, status=400
+                return make_success(
+                    data={"error": "No family_name provided"}, http_status=400
                 )
 
             # Validate location
             if not location or not all(k in location for k in ["x", "y", "z"]):
-                return make_response(
+                return make_success(
                     data={
                         "error": "Invalid location - must include x, y, z coordinates"
                     },
-                    status=400,
+                    http_status=400,
                 )
 
             logger.info(
@@ -126,14 +126,14 @@ def register_placement_routes(api):
                 except:
                     available_families = ["Could not retrieve family list"]
 
-                return make_response(
+                return make_success(
                     data={
                         "error": "Family type not found: {} - {}".format(
                             family_name, type_name or "Any"
                         ),
                         "available_families": available_families[:20],  # Show first 20
                     },
-                    status=404,
+                    http_status=404,
                 )
 
             # Find level if specified
@@ -156,9 +156,9 @@ def register_placement_routes(api):
                         continue
 
                 if not target_level:
-                    return make_response(
+                    return make_success(
                         data={"error": "Level not found: {}".format(level_name)},
-                        status=404,
+                        http_status=404,
                     )
 
             # Create the location point. Inputs are in MILLIMETERS (consistent
@@ -173,9 +173,9 @@ def register_placement_routes(api):
                     float(location["z"]) * MM_TO_FEET,
                 )
             except (ValueError, TypeError) as coord_error:
-                return make_response(
+                return make_success(
                     data={"error": "Invalid coordinates: {}".format(str(coord_error))},
-                    status=400,
+                    http_status=400,
                 )
 
             # Start a transaction
@@ -258,11 +258,11 @@ def register_placement_routes(api):
                     # Hosted family but no wall found nearby — fail clearly
                     # instead of creating a broken unhosted instance at the origin.
                     t.RollBack()
-                    return make_response(
+                    return make_success(
                         data={
                             "error": "Family '{}' must be hosted by a wall, but no wall was found near the requested location. Create the host wall first.".format(family_name)
                         },
-                        status=400,
+                        http_status=400,
                     )
                 elif target_level:
                     # Place on specific level
@@ -373,7 +373,7 @@ def register_placement_routes(api):
                     "properties_failed": properties_failed,
                 }
 
-                return make_response(data=response_data)
+                return make_success(data=response_data)
 
             except Exception as tx_error:
                 # Roll back the transaction if something went wrong
@@ -385,8 +385,8 @@ def register_placement_routes(api):
         except Exception as e:
             logger.error("Failed to place family: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     @api.route("/load_family/", methods=["POST"])
@@ -400,20 +400,20 @@ def register_placement_routes(api):
         """
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
             data = json.loads(request.data) if isinstance(request.data, str) else request.data
             file_path = data.get("file_path")
             if not file_path:
-                return make_response(
+                return make_success(
                     data={"error": "file_path is required (full path to a .rfa file)"},
-                    status=400,
+                    http_status=400,
                 )
             if not os.path.exists(file_path):
-                return make_response(
+                return make_success(
                     data={"error": "Family file not found: {}".format(file_path)},
-                    status=404,
+                    http_status=404,
                 )
 
             try:
@@ -421,20 +421,20 @@ def register_placement_routes(api):
                 # IronPython may return (bool, Family) for the out-param overload
                 ok = result[0] if isinstance(result, tuple) else result
             except Exception as le:
-                return make_response(
+                return make_success(
                     data={"error": "LoadFamily failed: {}".format(str(le))},
-                    status=500,
+                    http_status=500,
                 )
 
             fam_name = os.path.splitext(os.path.basename(file_path))[0]
             if not ok:
-                return make_response(data={
+                return make_success(data={
                     "status": "already_loaded",
                     "family_name": fam_name,
                     "file_path": file_path,
                     "message": "Family '{}' was already loaded (or no new types added)".format(fam_name),
                 })
-            return make_response(data={
+            return make_success(data={
                 "status": "success",
                 "family_name": fam_name,
                 "file_path": file_path,
@@ -442,7 +442,7 @@ def register_placement_routes(api):
             })
         except Exception as e:
             logger.error("load_family failed: {}".format(str(e)))
-            return make_response(data={"error": str(e)}, status=500)
+            return make_success(data={"error": str(e)}, http_status=500)
 
     @api.route("/list_families/", methods=["GET"])
     def list_families(doc, request):
@@ -453,8 +453,8 @@ def register_placement_routes(api):
         """
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             symbols = (

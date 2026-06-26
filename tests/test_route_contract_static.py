@@ -17,6 +17,17 @@ class RouteContractStaticTests(unittest.TestCase):
 
         self.assertEqual(offenders, [])
 
+    def test_route_modules_do_not_use_compatibility_make_response(self):
+        offenders = []
+        for path in (ROOT / "revit_mcp").glob("*.py"):
+            if path.name == "utils.py":
+                continue
+            text = path.read_text(encoding="utf-8")
+            if "make_response" in text:
+                offenders.append(str(path.relative_to(ROOT)))
+
+        self.assertEqual(offenders, [])
+
 
 if __name__ == "__main__":
     unittest.main()

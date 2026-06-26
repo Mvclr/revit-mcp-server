@@ -5,7 +5,7 @@ Handles creation of line-based elements (walls, beams), surface-based
 elements (floors, roofs, ceilings), and levels.
 """
 
-from utils import make_response, get_element_name, get_element_id_value, suppress_warnings
+from utils import make_success, get_element_name, get_element_id_value, suppress_warnings
 from pyrevit import routes, revit, DB
 from System.Collections.Generic import List
 import json
@@ -26,18 +26,18 @@ def register_building_routes(api):
         """
         try:
             if not doc:
-                return make_response(
+                return make_success(
                     data={"error": "No active Revit document — open a project in Revit"},
-                    status=503,
+                    http_status=503,
                 )
 
             data = json.loads(request.data) if isinstance(request.data, str) else request.data
             elements = data.get("elements", [])
 
             if not elements:
-                return make_response(
+                return make_success(
                     data={"error": "No elements provided — pass an array of element definitions"},
-                    status=400,
+                    http_status=400,
                 )
 
             # Collect all levels and wall/beam types once for performance
@@ -55,9 +55,9 @@ def register_building_routes(api):
                     continue
 
             if not level_map:
-                return make_response(
+                return make_success(
                     data={"error": "No levels found in the project — create levels first"},
-                    status=404,
+                    http_status=404,
                 )
 
             wall_types = (
@@ -250,9 +250,9 @@ def register_building_routes(api):
             except Exception as tx_err:
                 if t.HasStarted() and not t.HasEnded():
                     t.RollBack()
-                return make_response(
+                return make_success(
                     data={"error": "Transaction failed: {}".format(str(tx_err))},
-                    status=500,
+                    http_status=500,
                 )
 
             response_data = {
@@ -264,13 +264,13 @@ def register_building_routes(api):
             if errors:
                 response_data["errors"] = errors
 
-            return make_response(data=response_data)
+            return make_success(data=response_data)
 
         except Exception as e:
             logger.error("Failed to create line-based elements: {}".format(str(e)))
-            return make_response(
+            return make_success(
                 data={"error": str(e), "traceback": traceback.format_exc()},
-                status=500,
+                http_status=500,
             )
 
     @api.route("/create_surface/", methods=["POST"])
@@ -281,18 +281,18 @@ def register_building_routes(api):
         """
         try:
             if not doc:
-                return make_response(
+                return make_success(
                     data={"error": "No active Revit document — open a project in Revit"},
-                    status=503,
+                    http_status=503,
                 )
 
             data = json.loads(request.data) if isinstance(request.data, str) else request.data
             elements = data.get("elements", [])
 
             if not elements:
-                return make_response(
+                return make_success(
                     data={"error": "No elements provided — pass an array of element definitions"},
-                    status=400,
+                    http_status=400,
                 )
 
             # Collect levels
@@ -310,9 +310,9 @@ def register_building_routes(api):
                     continue
 
             if not level_map:
-                return make_response(
+                return make_success(
                     data={"error": "No levels found — create levels first"},
-                    status=404,
+                    http_status=404,
                 )
 
             # Collect floor types
@@ -554,9 +554,9 @@ def register_building_routes(api):
             except Exception as tx_err:
                 if t.HasStarted() and not t.HasEnded():
                     t.RollBack()
-                return make_response(
+                return make_success(
                     data={"error": "Transaction failed: {}".format(str(tx_err))},
-                    status=500,
+                    http_status=500,
                 )
 
             response_data = {
@@ -568,13 +568,13 @@ def register_building_routes(api):
             if errors:
                 response_data["errors"] = errors
 
-            return make_response(data=response_data)
+            return make_success(data=response_data)
 
         except Exception as e:
             logger.error("Failed to create surface-based elements: {}".format(str(e)))
-            return make_response(
+            return make_success(
                 data={"error": str(e), "traceback": traceback.format_exc()},
-                status=500,
+                http_status=500,
             )
 
     @api.route("/create_level/", methods=["POST"])
@@ -585,18 +585,18 @@ def register_building_routes(api):
         """
         try:
             if not doc:
-                return make_response(
+                return make_success(
                     data={"error": "No active Revit document — open a project in Revit"},
-                    status=503,
+                    http_status=503,
                 )
 
             data = json.loads(request.data) if isinstance(request.data, str) else request.data
             levels = data.get("levels", [])
 
             if not levels:
-                return make_response(
+                return make_success(
                     data={"error": "No levels provided — pass an array of level definitions"},
-                    status=400,
+                    http_status=400,
                 )
 
             created = []
@@ -636,9 +636,9 @@ def register_building_routes(api):
             except Exception as tx_err:
                 if t.HasStarted() and not t.HasEnded():
                     t.RollBack()
-                return make_response(
+                return make_success(
                     data={"error": "Transaction failed: {}".format(str(tx_err))},
-                    status=500,
+                    http_status=500,
                 )
 
             response_data = {
@@ -650,13 +650,13 @@ def register_building_routes(api):
             if errors:
                 response_data["errors"] = errors
 
-            return make_response(data=response_data)
+            return make_success(data=response_data)
 
         except Exception as e:
             logger.error("Failed to create levels: {}".format(str(e)))
-            return make_response(
+            return make_success(
                 data={"error": str(e), "traceback": traceback.format_exc()},
-                status=500,
+                http_status=500,
             )
 
     logger.info("Building routes registered successfully")

@@ -4,7 +4,7 @@ Documentation Module for Revit MCP
 Handles sheet creation, schedule creation, and document export
 """
 
-from utils import make_response, get_element_name, get_element_id_value, suppress_warnings
+from utils import make_success, get_element_name, get_element_id_value, suppress_warnings
 from pyrevit import routes, revit, DB
 import json
 import traceback
@@ -22,8 +22,8 @@ def register_documentation_routes(api):
         """Create a drawing sheet in Revit."""
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             data = {}
@@ -43,9 +43,9 @@ def register_documentation_routes(api):
             )
 
             if not title_blocks or len(title_blocks) == 0:
-                return make_response(
+                return make_success(
                     data={"error": "No title block families found — load a title block family into the project"},
-                    status=404,
+                    http_status=404,
                 )
 
             target_tb = None
@@ -71,9 +71,9 @@ def register_documentation_routes(api):
                 for sheet in existing_sheets:
                     try:
                         if sheet.SheetNumber == sheet_number:
-                            return make_response(
+                            return make_success(
                                 data={"error": "Sheet number '{}' already exists in the project".format(sheet_number)},
-                                status=400,
+                                http_status=400,
                             )
                     except Exception:
                         continue
@@ -100,7 +100,7 @@ def register_documentation_routes(api):
 
                 tb_name = get_element_name(target_tb)
 
-                return make_response(
+                return make_success(
                     data={
                         "status": "success",
                         "created": {
@@ -123,8 +123,8 @@ def register_documentation_routes(api):
         except Exception as e:
             logger.error("Failed to create sheet: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     @api.route("/create_schedule/", methods=["POST"])
@@ -132,13 +132,13 @@ def register_documentation_routes(api):
         """Create a schedule view in Revit."""
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             if not request or not request.data:
-                return make_response(
-                    data={"error": "No data provided"}, status=400
+                return make_success(
+                    data={"error": "No data provided"}, http_status=400
                 )
 
             data = json.loads(request.data) if isinstance(request.data, str) else request.data
@@ -148,17 +148,17 @@ def register_documentation_routes(api):
             schedule_name = data.get("schedule_name")
 
             if not category_str:
-                return make_response(
-                    data={"error": "No category provided"}, status=400
+                return make_success(
+                    data={"error": "No category provided"}, http_status=400
                 )
 
             # Resolve category
             try:
                 bic = getattr(DB.BuiltInCategory, category_str)
             except AttributeError:
-                return make_response(
+                return make_success(
                     data={"error": "Invalid category '{}' — use a valid BuiltInCategory name like OST_Walls, OST_Rooms, OST_Doors".format(category_str)},
-                    status=400,
+                    http_status=400,
                 )
 
             # Get ElementId for category
@@ -258,7 +258,7 @@ def register_documentation_routes(api):
                     result["fields_not_found"] = fields_failed
                     result["available_fields"] = sorted(available)[:30]
 
-                return make_response(data=result)
+                return make_success(data=result)
 
             except Exception as tx_error:
                 if t.HasStarted() and not t.HasEnded():
@@ -268,8 +268,8 @@ def register_documentation_routes(api):
         except Exception as e:
             logger.error("Failed to create schedule: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     @api.route("/export_document/", methods=["POST"])
@@ -277,8 +277,8 @@ def register_documentation_routes(api):
         """Export a view or sheet to file."""
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             data = {}
@@ -291,9 +291,9 @@ def register_documentation_routes(api):
 
             supported_formats = ["pdf", "png", "jpg", "dwg"]
             if export_format.lower() not in supported_formats:
-                return make_response(
+                return make_success(
                     data={"error": "Format '{}' not supported — use pdf, png, jpg, or dwg".format(export_format)},
-                    status=400,
+                    http_status=400,
                 )
 
             # Find the view
@@ -313,16 +313,16 @@ def register_documentation_routes(api):
                         continue
 
                 if not target_view:
-                    return make_response(
+                    return make_success(
                         data={"error": "View '{}' not found in the project".format(view_name)},
-                        status=404,
+                        http_status=404,
                     )
             else:
                 target_view = doc.ActiveView
 
             if not target_view:
-                return make_response(
-                    data={"error": "No view available for export"}, status=400
+                return make_success(
+                    data={"error": "No view available for export"}, http_status=400
                 )
 
             actual_view_name = get_element_name(target_view)
@@ -397,19 +397,19 @@ def register_documentation_routes(api):
                         else:
                             # Fallback to image
                             t.RollBack()
-                            return make_response(
+                            return make_success(
                                 data={
                                     "error": "PDF export failed — ensure Revit PDF printer is configured. Try format 'png' as an alternative.",
                                 },
-                                status=500,
+                                http_status=500,
                             )
                     except Exception as pdf_err:
                         t.RollBack()
-                        return make_response(
+                        return make_success(
                             data={
                                 "error": "PDF export not available: {}. Try format 'png' as an alternative.".format(str(pdf_err)),
                             },
-                            status=500,
+                            http_status=500,
                         )
 
                 elif fmt == "dwg":
@@ -426,9 +426,9 @@ def register_documentation_routes(api):
                         file_path = os.path.join(export_dir, safe_name + ".dwg")
                     except Exception as dwg_err:
                         t.RollBack()
-                        return make_response(
+                        return make_success(
                             data={"error": "DWG export failed: {}".format(str(dwg_err))},
-                            status=500,
+                            http_status=500,
                         )
 
                 t.Commit()
@@ -440,7 +440,7 @@ def register_documentation_routes(api):
                 except Exception:
                     pass
 
-                return make_response(
+                return make_success(
                     data={
                         "status": "success",
                         "exported": {
@@ -463,8 +463,8 @@ def register_documentation_routes(api):
         except Exception as e:
             logger.error("Failed to export document: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     logger.info("Documentation routes registered successfully")

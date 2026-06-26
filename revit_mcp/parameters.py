@@ -4,7 +4,7 @@ Parameters Module for Revit MCP
 Handles reading element properties and setting parameter values
 """
 
-from utils import make_response, get_element_name, get_element_id_value, make_element_id, suppress_warnings
+from utils import make_success, get_element_name, get_element_id_value, make_element_id, suppress_warnings
 from pyrevit import routes, revit, DB
 import json
 import traceback
@@ -95,16 +95,16 @@ def register_parameter_routes(api):
         """Get all properties and parameters of an element."""
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             elem_id = make_element_id(int(element_id))
             elem = doc.GetElement(elem_id)
             if not elem:
-                return make_response(
+                return make_success(
                     data={"error": "Element not found."},
-                    status=404,
+                    http_status=404,
                 )
 
             category = ""
@@ -177,7 +177,7 @@ def register_parameter_routes(api):
             except Exception:
                 pass
 
-            return make_response(
+            return make_success(
                 data={
                     "status": "success",
                     "element_id": int(element_id),
@@ -195,8 +195,8 @@ def register_parameter_routes(api):
         except Exception as e:
             logger.error("Failed to get element properties: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     @api.route("/set_parameter/", methods=["POST"])
@@ -204,8 +204,8 @@ def register_parameter_routes(api):
         """Set a single parameter value on an element."""
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             data = json.loads(request.data) if isinstance(request.data, str) else request.data
@@ -215,24 +215,24 @@ def register_parameter_routes(api):
             value = data.get("value")
 
             if element_id is None:
-                return make_response(
-                    data={"error": "element_id is required"}, status=400
+                return make_success(
+                    data={"error": "element_id is required"}, http_status=400
                 )
             if not parameter_name:
-                return make_response(
-                    data={"error": "parameter_name is required"}, status=400
+                return make_success(
+                    data={"error": "parameter_name is required"}, http_status=400
                 )
             if value is None:
-                return make_response(
-                    data={"error": "value is required"}, status=400
+                return make_success(
+                    data={"error": "value is required"}, http_status=400
                 )
 
             elem_id = make_element_id(element_id)
             elem = doc.GetElement(elem_id)
             if not elem:
-                return make_response(
+                return make_success(
                     data={"error": "Element {} not found".format(element_id)},
-                    status=404,
+                    http_status=404,
                 )
 
             # Find the parameter
@@ -253,20 +253,20 @@ def register_parameter_routes(api):
                     except Exception:
                         continue
                 available.sort()
-                return make_response(
+                return make_success(
                     data={
                         "error": "Parameter '{}' not found on element {}".format(
                             parameter_name, element_id
                         ),
                         "available_parameters": available[:30],
                     },
-                    status=404,
+                    http_status=404,
                 )
 
             if param.IsReadOnly:
-                return make_response(
+                return make_success(
                     data={"error": "Parameter '{}' is read-only and cannot be modified.".format(parameter_name)},
-                    status=500,
+                    http_status=500,
                 )
 
             # Get old value
@@ -291,7 +291,7 @@ def register_parameter_routes(api):
 
                 new_value = _get_param_value_display(param, doc)
 
-                return make_response(
+                return make_success(
                     data={
                         "status": "success",
                         "element_id": int(element_id),
@@ -312,8 +312,8 @@ def register_parameter_routes(api):
         except Exception as e:
             logger.error("Failed to set parameter: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     logger.info("Parameter routes registered successfully")

@@ -4,7 +4,7 @@ Color management functionality for Revit elements
 Provides tools for color splashing elements based on parameter values
 """
 
-from utils import make_error, make_response, make_success, get_element_id_value, suppress_warnings
+from utils import make_error, make_success, get_element_id_value, suppress_warnings
 from pyrevit import routes, DB
 import json
 import logging
@@ -1116,20 +1116,20 @@ def register_color_routes(api):
             custom_colors = data.get("custom_colors", None)
 
             if not category_name or not parameter_name:
-                return make_response(
+                return make_success(
                     data={"error": "category_name and parameter_name are required"},
-                    status=400,
+                    http_status=400,
                 )
 
             result = color_elements_by_parameter(
                 doc, category_name, parameter_name, use_gradient, custom_colors
             )
 
-            return make_response(data=result)
+            return make_success(data=result)
 
         except Exception as e:
             logger.error("Error in color_splash route: %s", e)
-            return make_response(data={"error": str(e)}, status=500)
+            return make_success(data={"error": str(e)}, http_status=500)
 
     @api.route("/clear_colors/", methods=["POST"])
     def clear_colors(doc, request):
@@ -1151,17 +1151,17 @@ def register_color_routes(api):
             category_name = data.get("category_name")
 
             if not category_name:
-                return make_response(
-                    data={"error": "category_name is required"}, status=400
+                return make_success(
+                    data={"error": "category_name is required"}, http_status=400
                 )
 
             result = clear_element_colors(doc, category_name)
 
-            return make_response(data=result)
+            return make_success(data=result)
 
         except Exception as e:
             logger.error("Error in clear_colors route: %s", e)
-            return make_response(data={"error": str(e)}, status=500)
+            return make_success(data={"error": str(e)}, http_status=500)
 
     @api.route("/list_category_parameters/", methods=["POST"])
     def list_parameters(doc, request):

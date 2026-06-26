@@ -4,7 +4,7 @@ Analysis Module for Revit MCP
 Handles element filtering, room data, material quantities, and model statistics
 """
 
-from utils import make_response, get_element_name, normalize_string, get_element_id_value
+from utils import make_success, get_element_name, normalize_string, get_element_id_value
 from pyrevit import routes, revit, DB
 import json
 import traceback
@@ -25,8 +25,8 @@ def register_analysis_routes(api):
         """Filter and find Revit elements by various criteria."""
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             data = {}
@@ -44,15 +44,15 @@ def register_analysis_routes(api):
             if visible_in_view:
                 active_view = doc.ActiveView
                 if not active_view:
-                    return make_response(
-                        data={"error": "No active view for visibility filter"}, status=400
+                    return make_success(
+                        data={"error": "No active view for visibility filter"}, http_status=400
                     )
                 # BUG-008: Skip view types that don't support element collection
                 skip_types = [DB.ViewType.Schedule, DB.ViewType.Internal, DB.ViewType.DrawingSheet]
                 if active_view.ViewType in skip_types:
-                    return make_response(
+                    return make_success(
                         data={"error": "Current view type '{}' does not support element filtering — switch to a plan, section, or 3D view".format(active_view.ViewType)},
-                        status=400,
+                        http_status=400,
                     )
                 collector = DB.FilteredElementCollector(doc, active_view.Id)
             else:
@@ -64,9 +64,9 @@ def register_analysis_routes(api):
                     bic = getattr(DB.BuiltInCategory, category)
                     collector = collector.OfCategory(bic)
                 except AttributeError:
-                    return make_response(
+                    return make_success(
                         data={"error": "Invalid category: {}. Use BuiltInCategory names like OST_Walls, OST_Doors".format(category)},
-                        status=400,
+                        http_status=400,
                     )
 
             collector = collector.WhereElementIsNotElementType()
@@ -163,7 +163,7 @@ def register_analysis_routes(api):
                 "s" if total_matched != 1 else "",
             )
 
-            return make_response(
+            return make_success(
                 data={
                     "status": "success",
                     "elements": elements,
@@ -176,8 +176,8 @@ def register_analysis_routes(api):
         except Exception as e:
             logger.error("Failed to filter elements: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     @api.route("/room_data/", methods=["GET"])
@@ -185,8 +185,8 @@ def register_analysis_routes(api):
         """Export data for all rooms in the model."""
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             rooms_collector = (
@@ -275,7 +275,7 @@ def register_analysis_routes(api):
                 "s" if count != 1 else ""
             )
 
-            return make_response(
+            return make_success(
                 data={
                     "status": "success",
                     "rooms": rooms,
@@ -287,8 +287,8 @@ def register_analysis_routes(api):
         except Exception as e:
             logger.error("Failed to export room data: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     @api.route("/material_quantities/", methods=["POST"])
@@ -296,8 +296,8 @@ def register_analysis_routes(api):
         """Get material quantities from the model."""
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             data = {}
@@ -398,7 +398,7 @@ def register_analysis_routes(api):
                 "s" if total != 1 else ""
             )
 
-            return make_response(
+            return make_success(
                 data={
                     "status": "success",
                     "materials": materials,
@@ -410,8 +410,8 @@ def register_analysis_routes(api):
         except Exception as e:
             logger.error("Failed to get material quantities: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     @api.route("/model_statistics/", methods=["GET"])
@@ -419,8 +419,8 @@ def register_analysis_routes(api):
         """Analyze model and return element counts by category."""
         try:
             if not doc:
-                return make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             # Get all model elements (exclude types, views, annotations where possible)
@@ -475,7 +475,7 @@ def register_analysis_routes(api):
                 "ies" if total_categories != 1 else "y",
             )
 
-            return make_response(
+            return make_success(
                 data={
                     "status": "success",
                     "statistics": statistics,
@@ -488,8 +488,8 @@ def register_analysis_routes(api):
         except Exception as e:
             logger.error("Failed to analyze model statistics: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     logger.info("Analysis routes registered successfully")
