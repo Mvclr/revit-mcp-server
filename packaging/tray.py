@@ -10,6 +10,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import webbrowser
 from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
@@ -17,6 +18,8 @@ from typing import Any
 
 
 ROUTES_HEALTH_URL = "http://127.0.0.1:48884/revit_mcp/status/"
+GPT_MCP_URL = "http://localhost:8000/mcp"
+DEFAULT_SERVER_ARGS = ["--streamable-http", "--profile", "gpt-safe"]
 POLL_SECONDS = 3
 MAX_RESTARTS = 3
 RESTART_WINDOW_SECONDS = 60
@@ -133,12 +136,17 @@ def routes_alive() -> bool:
         return False
 
 
+def server_args() -> list[str]:
+    return list(DEFAULT_SERVER_ARGS)
+
+
 def start_server(exe: Path, server_log_path: Path) -> subprocess.Popen:
     server_log_path.parent.mkdir(parents=True, exist_ok=True)
     log_file = server_log_path.open("a", encoding="utf-8")
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    command = [str(exe)] + server_args()
     return subprocess.Popen(
-        [str(exe)],
+        command,
         stdin=subprocess.PIPE,
         stdout=log_file,
         stderr=subprocess.STDOUT,
@@ -196,7 +204,8 @@ def _can_restart() -> bool:
 def _status_text() -> str:
     if _proc is None or _proc.poll() is not None:
         return "Status: server stopped"
-    return "Status: Routes connected" if _healthy else "Status: waiting for Revit"
+    prefix = "Status: GPT MCP running"
+    return "{}; Routes connected".format(prefix) if _healthy else "{}; waiting for Revit".format(prefix)
 
 
 def _restart_server(icon=None, item=None) -> None:
@@ -213,6 +222,24 @@ def _show_logs(icon=None, item=None) -> None:
     path = log_path()
     path.touch(exist_ok=True)
     subprocess.Popen(["notepad.exe", str(path)])
+
+
+def _copy_gpt_url(icon=None, item=None) -> None:
+    del icon, item
+    try:
+        subprocess.run(
+            ["powershell.exe", "-NoProfile", "-Command", "Set-Clipboard -Value '{}'".format(GPT_MCP_URL)],
+            check=False,
+            timeout=5,
+        )
+        append_log("GPT MCP URL copied to clipboard: {}".format(GPT_MCP_URL))
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        append_log("Could not copy GPT MCP URL: {}".format(exc))
+
+
+def _open_chatgpt(icon=None, item=None) -> None:
+    del icon, item
+    webbrowser.open("https://chatgpt.com/")
 
 
 def _quit(icon=None, item=None) -> None:
@@ -257,6 +284,8 @@ def main() -> None:
     server_exe = _server_exe_path()
     write_claude_config(server_exe)
     append_log(f"Using server executable: {server_exe}")
+    append_log("Default GPT MCP URL: {}".format(GPT_MCP_URL))
+    append_log("Server args: {}".format(" ".join(server_args())))
 
     if server_exe.exists():
         _proc = start_server(server_exe, log_path())
@@ -267,6 +296,8 @@ def main() -> None:
     _healthy = routes_alive()
     menu = pystray.Menu(
         pystray.MenuItem(lambda item: _status_text(), None, enabled=False),
+        pystray.MenuItem("Copy GPT MCP URL", _copy_gpt_url),
+        pystray.MenuItem("Open ChatGPT", _open_chatgpt),
         pystray.MenuItem("Restart server", _restart_server),
         pystray.MenuItem("Show logs", _show_logs),
         pystray.MenuItem("Quit", _quit),

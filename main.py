@@ -104,9 +104,26 @@ async def _revit_call(method: str, endpoint: str, data: Dict = None, ctx: Contex
         return normalize_response(f"Error: {e}", endpoint=endpoint)
 
 
+ToolProfile = Literal["full", "gpt-safe", "read_only"]
+
+
+def parse_profile(argv: list[str]) -> ToolProfile:
+    if "--profile" not in argv:
+        return "full"
+    index = argv.index("--profile")
+    try:
+        profile = argv[index + 1]
+    except IndexError:
+        raise ValueError("--profile requires one of: read_only, gpt-safe, full")
+    if profile not in ("read_only", "gpt-safe", "full"):
+        raise ValueError("Unknown tool profile: {}".format(profile))
+    return profile
+
+
 # Register all tools BEFORE the main block
 from tools import register_tools
-register_tools(mcp, revit_get, revit_post, revit_image)
+ACTIVE_PROFILE = parse_profile(sys.argv[1:])
+register_tools(mcp, revit_get, revit_post, revit_image, profile=ACTIVE_PROFILE)
 
 
 async def run_combined_async():

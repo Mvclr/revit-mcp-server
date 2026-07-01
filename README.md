@@ -2,7 +2,7 @@
 
 MCP server for Autodesk Revit 2024/2025/2026/2027 via pyRevit — 48 tools for building design, editing, analysis, clash detection, MEP, interop, documentation, and model persistence.
 
-Works with any MCP client: Claude Desktop, Claude Code, Cursor, Windsurf, Copilot, or any other MCP-compatible application.
+Optimized for GPT/ChatGPT over streamable HTTP. Also works with Claude Desktop, Claude Code, Cursor, Windsurf, Copilot, or any other MCP-compatible application.
 
 ## How It Works
 
@@ -101,6 +101,24 @@ That's it. Your AI client can now connect.
 
 ## Connecting Your AI Client
 
+### GPT / ChatGPT
+
+For GPT-focused usage, run the MCP server over HTTP with the GPT-safe profile:
+
+```bash
+uv run main.py --streamable-http --profile gpt-safe
+```
+
+Then configure your GPT/ChatGPT MCP connection to:
+
+```text
+http://localhost:8000/mcp
+```
+
+Use `--profile read_only` for inspection-only sessions and `--profile full` when you intentionally want all 48 tools exposed.
+
+The packaged tray app starts the bundled server in this GPT-safe HTTP mode by default for this release. A first-run client choice screen is planned for a later release.
+
 ### Claude Desktop / Claude Code
 
 Add to your MCP config:
@@ -122,7 +140,7 @@ Add to your MCP config:
 Use HTTP transport:
 
 ```bash
-uv run main.py --streamable-http
+uv run main.py --streamable-http --profile gpt-safe
 ```
 
 Then configure your client to connect to `http://localhost:8000/mcp`.
@@ -135,6 +153,16 @@ Then configure your client to connect to `http://localhost:8000/mcp`.
 | `--sse` | SSE | `/sse`, `/messages/` | Legacy clients |
 | `--streamable-http` | HTTP | `/mcp` | HTTP-based clients |
 | `--combined` | Both | All above | Maximum compatibility |
+
+### Tool Profiles
+
+| Profile | Use Case | Exposed Tools |
+|---------|----------|---------------|
+| `read_only` | Safe inspection and analysis | Query, view, family, parameter, material, clash/statistics reads |
+| `gpt-safe` | Recommended GPT default | `read_only` plus non-destructive exports (`export_document`, `export_ifc`) |
+| `full` | Full Revit control | All 48 tools, including create/modify/delete and arbitrary code execution |
+
+High-risk tools such as `delete_elements`, `modify_element`, `set_parameter`, `transform_elements`, model creation tools, and `execute_revit_code` are only exposed in `full`.
 
 ### Testing with MCP Inspector
 
@@ -183,7 +211,7 @@ Then open `http://127.0.0.1:6274` in your browser.
 | `list_category_parameters` | List parameters for a category |
 | `get_element_properties` | Get all parameters and properties of an element |
 
-### Modify (8)
+### Modify (9)
 
 | Tool | Description |
 |------|-------------|
@@ -207,7 +235,7 @@ Then open `http://127.0.0.1:6274` in your browser.
 | `check_clashes` | Detect hard clashes (interferences) between disciplines, e.g. structure vs MEP |
 | `analyze_model_statistics` | Element counts and model stats |
 
-### Document (3)
+### Document (2)
 
 | Tool | Description |
 |------|-------------|
@@ -228,6 +256,20 @@ Then open `http://127.0.0.1:6274` in your browser.
 | Tool | Description |
 |------|-------------|
 | `execute_revit_code` | Execute IronPython code in Revit context |
+
+### Tool-to-Route Map
+
+Most tool names map directly to pyRevit routes. These intentionally differ:
+
+| Tool | Route |
+|------|-------|
+| `create_line_based_element` | `POST /create_line/` |
+| `create_surface_based_element` | `POST /create_surface/` |
+| `create_structural_framing` | `POST /create_framing/` |
+| `check_clashes` | `POST /clash_check/` |
+| `ai_element_filter` | `POST /ai_filter/` |
+| `analyze_model_statistics` | `GET /model_statistics/` |
+| `get_element_properties` | `GET /element_properties/<element_id>` |
 
 ## Architecture
 
