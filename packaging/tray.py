@@ -16,10 +16,17 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+try:
+    import winreg
+except ImportError:  # pragma: no cover - Windows-only in packaged builds.
+    winreg = None
+
 
 ROUTES_HEALTH_URL = "http://127.0.0.1:48884/revit_mcp/status/"
 GPT_MCP_URL = "http://localhost:8000/mcp"
 DEFAULT_SERVER_ARGS = ["--streamable-http", "--profile", "gpt-safe"]
+AI_CLIENT_REG_PATH = r"Software\RevitMCP"
+AI_CLIENT_REG_VALUE = "AIClient"
 POLL_SECONDS = 3
 MAX_RESTARTS = 3
 RESTART_WINDOW_SECONDS = 60
@@ -27,6 +34,7 @@ RESTART_WINDOW_SECONDS = 60
 _proc: subprocess.Popen | None = None
 _icon = None
 _healthy = False
+_ai_client_mode = "gpt"
 _restart_times: deque[float] = deque()
 _state_lock = threading.Lock()
 
@@ -136,8 +144,37 @@ def routes_alive() -> bool:
         return False
 
 
+def normalize_ai_client_mode(value: str | None) -> str:
+    if value is None:
+        return "gpt"
+    normalized = str(value).strip().lower()
+    if normalized in ("gpt", "claude"):
+        return normalized
+    return "gpt"
+
+
+def read_ai_client_mode() -> str:
+    if winreg is None:
+        return "gpt"
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, AI_CLIENT_REG_PATH) as key:
+            value, _ = winreg.QueryValueEx(key, AI_CLIENT_REG_VALUE)
+        return normalize_ai_client_mode(value)
+    except OSError:
+        return "gpt"
+
+
 def server_args() -> list[str]:
     return list(DEFAULT_SERVER_ARGS)
+
+
+def configure_ai_client(server_exe: Path, ai_client_mode: str | None = None) -> subprocess.Popen | None:
+    mode = normalize_ai_client_mode(ai_client_mode or read_ai_client_mode())
+    if mode == "claude":
+        write_claude_config(server_exe)
+        append_log("Claude Desktop mode configured; tray will not start HTTP MCP server")
+        return None
+    return start_server(server_exe, log_path())
 
 
 def start_server(exe: Path, server_log_path: Path) -> subprocess.Popen:
@@ -202,6 +239,8 @@ def _can_restart() -> bool:
 
 
 def _status_text() -> str:
+    if _ai_client_mode == "claude":
+        return "Status: Claude Desktop mode configured"
     if _proc is None or _proc.poll() is not None:
         return "Status: server stopped"
     prefix = "Status: GPT MCP running"
@@ -211,6 +250,9 @@ def _status_text() -> str:
 def _restart_server(icon=None, item=None) -> None:
     del icon, item
     global _proc
+    if _ai_client_mode == "claude":
+        append_log("Restart ignored in Claude Desktop mode")
+        return
     with _state_lock:
         stop_server(_proc)
         _proc = start_server(_server_exe_path(), log_path())
@@ -258,6 +300,8 @@ def _poll_loop() -> None:
     while True:
         time.sleep(POLL_SECONDS)
         with _state_lock:
+            if _ai_client_mode == "claude":
+                continue
             if _proc is not None and _proc.poll() is not None:
                 append_log(f"Server exited with code {_proc.returncode}")
                 _proc = None
@@ -278,30 +322,38 @@ def _poll_loop() -> None:
 
 
 def main() -> None:
-    global _proc, _icon, _healthy
+    global _proc, _icon, _healthy, _ai_client_mode
     import pystray
 
     server_exe = _server_exe_path()
-    write_claude_config(server_exe)
+    _ai_client_mode = read_ai_client_mode()
     append_log(f"Using server executable: {server_exe}")
+    append_log("AI client mode: {}".format(_ai_client_mode))
     append_log("Default GPT MCP URL: {}".format(GPT_MCP_URL))
     append_log("Server args: {}".format(" ".join(server_args())))
 
     if server_exe.exists():
-        _proc = start_server(server_exe, log_path())
-        append_log("Server started")
+        _proc = configure_ai_client(server_exe, _ai_client_mode)
+        if _proc is not None:
+            append_log("Server started")
     else:
         append_log(f"Server executable not found: {server_exe}")
 
-    _healthy = routes_alive()
-    menu = pystray.Menu(
+    _healthy = False if _ai_client_mode == "claude" else routes_alive()
+    menu_items = [
         pystray.MenuItem(lambda item: _status_text(), None, enabled=False),
-        pystray.MenuItem("Copy GPT MCP URL", _copy_gpt_url),
-        pystray.MenuItem("Open ChatGPT", _open_chatgpt),
-        pystray.MenuItem("Restart server", _restart_server),
+    ]
+    if _ai_client_mode == "gpt":
+        menu_items.extend([
+            pystray.MenuItem("Copy GPT MCP URL", _copy_gpt_url),
+            pystray.MenuItem("Open ChatGPT", _open_chatgpt),
+            pystray.MenuItem("Restart server", _restart_server),
+        ])
+    menu_items.extend([
         pystray.MenuItem("Show logs", _show_logs),
         pystray.MenuItem("Quit", _quit),
-    )
+    ])
+    menu = pystray.Menu(*menu_items)
     _icon = pystray.Icon("RevitMCP", make_icon(_healthy), "Revit MCP", menu)
     threading.Thread(target=_poll_loop, daemon=True).start()
     _icon.run()

@@ -117,9 +117,13 @@ http://localhost:8000/mcp
 
 Use `--profile read_only` for inspection-only sessions and `--profile full` when you intentionally want all 48 tools exposed.
 
-The packaged tray app starts the bundled server in this GPT-safe HTTP mode by default for this release. A first-run client choice screen is planned for a later release.
+The packaged installer asks which AI client to configure. GPT / ChatGPT is the default choice and starts the bundled tray server in this GPT-safe HTTP mode.
+
+ChatGPT cloud connections may require an HTTPS tunnel to reach a local MCP endpoint.
 
 ### Claude Desktop / Claude Code
+
+When installed with the Claude Desktop option, the tray writes/merges the local Claude Desktop MCP config. Restart Claude Desktop after installation so it reloads the `revit` server entry.
 
 Add to your MCP config:
 

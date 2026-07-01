@@ -3,6 +3,7 @@ import json
 import subprocess
 import tempfile
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -80,6 +81,58 @@ class TrayConfigTests(unittest.TestCase):
 
         self.assertEqual(tray.server_args(), ["--streamable-http", "--profile", "gpt-safe"])
         self.assertEqual(tray.GPT_MCP_URL, "http://localhost:8000/mcp")
+
+    def test_ai_client_mode_defaults_to_gpt_without_registry(self):
+        tray = load_tray_module()
+
+        with patch.object(tray, "winreg", None):
+            self.assertEqual(tray.read_ai_client_mode(), "gpt")
+
+    def test_ai_client_mode_falls_back_to_gpt_for_invalid_registry_value(self):
+        tray = load_tray_module()
+
+        class FakeKey:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        fake_winreg = SimpleNamespace(
+            HKEY_CURRENT_USER=object(),
+            OpenKey=lambda root, path: FakeKey(),
+            QueryValueEx=lambda key, name: ("bad-value", None),
+        )
+
+        with patch.object(tray, "winreg", fake_winreg):
+            self.assertEqual(tray.read_ai_client_mode(), "gpt")
+
+    def test_gpt_mode_starts_server_and_does_not_write_claude_config(self):
+        tray = load_tray_module()
+        server_exe = Path("C:/RevitMCP/revit-mcp-server.exe")
+        fake_proc = object()
+
+        with patch.object(tray, "start_server", return_value=fake_proc) as start_server:
+            with patch.object(tray, "write_claude_config") as write_claude_config:
+                with patch.object(tray, "log_path", return_value=Path("C:/RevitMCP/tray.log")):
+                    result = tray.configure_ai_client(server_exe, "gpt")
+
+        self.assertIs(result, fake_proc)
+        start_server.assert_called_once()
+        write_claude_config.assert_not_called()
+
+    def test_claude_mode_writes_config_and_does_not_start_server(self):
+        tray = load_tray_module()
+        server_exe = Path("C:/RevitMCP/revit-mcp-server.exe")
+
+        with patch.object(tray, "start_server") as start_server:
+            with patch.object(tray, "write_claude_config") as write_claude_config:
+                with patch.object(tray, "append_log"):
+                    result = tray.configure_ai_client(server_exe, "claude")
+
+        self.assertIsNone(result)
+        write_claude_config.assert_called_once_with(server_exe)
+        start_server.assert_not_called()
 
     def test_start_server_uses_gpt_safe_http_args(self):
         tray = load_tray_module()
