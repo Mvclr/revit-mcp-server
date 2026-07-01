@@ -115,6 +115,7 @@ def register_structure_routes(api):
                 data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
+    @api.route("/create_structural_framing/", methods=["POST"])
     @api.route("/create_framing/", methods=["POST"])
     def create_framing_handler(doc, request):
         """Create structural framing (beams) in the Revit model."""

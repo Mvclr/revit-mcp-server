@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 def register_views_routes(api):
     """Register all view-related routes with the API"""
 
+    @api.route("/get_revit_view/<view_name>", methods=["GET"])
     @api.route("/get_view/<view_name>", methods=["GET"])
     def get_view(doc, view_name):
         """
@@ -209,6 +210,7 @@ def register_views_routes(api):
                 data={"error": "Failed to export view: {}".format(str(e))}, http_status=500
             )
 
+    @api.route("/list_revit_views/", methods=["GET"])
     @api.route("/list_views/", methods=["GET"])
     def list_views(doc):
         """
@@ -319,6 +321,7 @@ def register_views_routes(api):
                 http_status=500,
             )
 
+    @api.route("/get_current_view_info/", methods=["GET"])
     @api.route("/current_view_info/", methods=["GET"])
     def get_current_view_info(uidoc):
         """
@@ -417,6 +420,7 @@ def register_views_routes(api):
                 http_status=500,
             )
 
+    @api.route("/get_current_view_elements/", methods=["GET"])
     @api.route("/current_view_elements/", methods=["GET"])
     def get_current_view_elements(doc, uidoc):
         """

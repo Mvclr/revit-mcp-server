@@ -28,7 +28,7 @@ def register_parameter_tools(mcp, revit_get, revit_post, revit_image=None):
             ctx: MCP context for logging
         """
         response = await revit_get(
-            "/element_properties/{}".format(element_id), ctx
+            "/get_element_properties/{}".format(element_id), ctx
         )
         return format_response(response, render_mode="legacy")
 

@@ -13,13 +13,13 @@ def register_view_tools(mcp, revit_get, revit_post, revit_image):
     @mcp.tool()
     async def get_revit_view(view_name: str, ctx: Context = None) -> Union[Image, str]:
         """Export a specific Revit view as an image"""
-        response = await revit_image(f"/get_view/{view_name}", ctx)
+        response = await revit_image(f"/get_revit_view/{view_name}", ctx)
         return response
 
     @mcp.tool()
     async def list_revit_views(ctx: Context = None) -> str:
         """Get a list of all exportable views in the current Revit model"""
-        response = await revit_get("/list_views/", ctx)
+        response = await revit_get("/list_revit_views/", ctx)
         return format_response(response)
 
     @mcp.tool()
@@ -37,7 +37,7 @@ def register_view_tools(mcp, revit_get, revit_post, revit_image):
         """
         if ctx:
             await ctx.info("Getting current view information...")
-        response = await revit_get("/current_view_info/", ctx)
+        response = await revit_get("/get_current_view_info/", ctx)
         return format_response(response)
 
     @mcp.tool()
@@ -57,5 +57,5 @@ def register_view_tools(mcp, revit_get, revit_post, revit_image):
         """
         if ctx:
             await ctx.info("Getting elements in current view...")
-        response = await revit_get("/current_view_elements/", ctx)
+        response = await revit_get("/get_current_view_elements/", ctx)
         return format_response(response)

@@ -20,6 +20,7 @@ CUFT_TO_CUM = 0.0283168
 def register_analysis_routes(api):
     """Register all analysis routes with the API"""
 
+    @api.route("/ai_element_filter/", methods=["POST"])
     @api.route("/ai_filter/", methods=["POST"])
     def ai_element_filter_handler(doc, request):
         """Filter and find Revit elements by various criteria."""
@@ -180,6 +181,7 @@ def register_analysis_routes(api):
                 data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
+    @api.route("/export_room_data/", methods=["GET"])
     @api.route("/room_data/", methods=["GET"])
     def export_room_data_handler(doc):
         """Export data for all rooms in the model."""
@@ -291,6 +293,7 @@ def register_analysis_routes(api):
                 data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
+    @api.route("/get_material_quantities/", methods=["POST"])
     @api.route("/material_quantities/", methods=["POST"])
     def get_material_quantities_handler(doc, request):
         """Get material quantities from the model."""
@@ -414,6 +417,7 @@ def register_analysis_routes(api):
                 data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
+    @api.route("/analyze_model_statistics/", methods=["GET"])
     @api.route("/model_statistics/", methods=["GET"])
     def analyze_model_statistics_handler(doc):
         """Analyze model and return element counts by category."""

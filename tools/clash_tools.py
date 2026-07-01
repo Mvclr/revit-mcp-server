@@ -47,5 +47,5 @@ def register_clash_tools(mcp, revit_get, revit_post, revit_image=None):
             "set_b_categories": set_b_categories,
             "max_clashes": max_clashes,
         }
-        response = await revit_post("/clash_check/", data, ctx)
+        response = await revit_post("/check_clashes/", data, ctx)
         return format_response(response, render_mode="legacy")

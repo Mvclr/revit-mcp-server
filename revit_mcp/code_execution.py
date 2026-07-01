@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 def register_code_execution_routes(api):
     """Register code execution routes with the API."""
 
+    @api.route("/execute_revit_code/", methods=["POST"])
     @api.route("/execute_code/", methods=["POST"])
     def execute_code(doc, request):
         """

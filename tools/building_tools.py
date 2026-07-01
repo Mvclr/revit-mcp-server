@@ -34,7 +34,7 @@ def register_building_tools(mcp, revit_get, revit_post, revit_image=None):
             ctx: MCP context for logging
         """
         data = {"elements": elements}
-        response = await revit_post("/create_line/", data, ctx)
+        response = await revit_post("/create_line_based_element/", data, ctx)
         return format_response(response, render_mode="legacy")
 
     @mcp.tool()
@@ -60,7 +60,7 @@ def register_building_tools(mcp, revit_get, revit_post, revit_image=None):
             ctx: MCP context for logging
         """
         data = {"elements": elements}
-        response = await revit_post("/create_surface/", data, ctx)
+        response = await revit_post("/create_surface_based_element/", data, ctx)
         return format_response(response, render_mode="legacy")
 
     @mcp.tool()

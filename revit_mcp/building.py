@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 def register_building_routes(api):
     """Register all building creation routes with the API"""
 
+    @api.route("/create_line_based_element/", methods=["POST"])
     @api.route("/create_line/", methods=["POST"])
     def create_line_based(doc, request):
         """
@@ -273,6 +274,7 @@ def register_building_routes(api):
                 http_status=500,
             )
 
+    @api.route("/create_surface_based_element/", methods=["POST"])
     @api.route("/create_surface/", methods=["POST"])
     def create_surface_based(doc, request):
         """

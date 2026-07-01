@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 def register_model_info_routes(api):
     """Register all model information routes with the API"""
 
+    @api.route("/get_revit_model_info/", methods=["GET"])
     @api.route("/model_info/", methods=["GET"])
     def get_model_info():
         """

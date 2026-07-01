@@ -121,6 +121,7 @@ def _describe(elem):
 def register_clash_routes(api):
     """Register clash/interference detection routes with the API."""
 
+    @api.route("/check_clashes/", methods=["POST"])
     @api.route("/clash_check/", methods=["POST"])
     def clash_check(doc, request):
         """

@@ -90,6 +90,7 @@ def _get_param_value_display(param, doc):
 def register_parameter_routes(api):
     """Register all parameter routes with the API"""
 
+    @api.route("/get_element_properties/<element_id>", methods=["GET"])
     @api.route("/element_properties/<element_id>", methods=["GET"])
     def get_element_properties_handler(doc, element_id):
         """Get all properties and parameters of an element."""

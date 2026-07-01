@@ -54,5 +54,5 @@ def register_structure_tools(mcp, revit_get, revit_post, revit_image=None):
             ctx: MCP context for logging
         """
         data = {"elements": elements}
-        response = await revit_post("/create_framing/", data, ctx)
+        response = await revit_post("/create_structural_framing/", data, ctx)
         return format_response(response, render_mode="legacy")
