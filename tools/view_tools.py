@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """View-related tools for capturing and listing Revit views"""
 
-from mcp.server.fastmcp import Context
+from typing import Union
+
+from mcp.server.fastmcp import Context, Image
 from .utils import format_response
 
 
@@ -9,16 +11,15 @@ def register_view_tools(mcp, revit_get, revit_post, revit_image):
     """Register view-related tools"""
 
     @mcp.tool()
-    async def get_revit_view(view_name: str, ctx: Context = None) -> str:
+    async def get_revit_view(view_name: str, ctx: Context = None) -> Union[Image, str]:
         """Export a specific Revit view as an image"""
-        response = await revit_image(f"/get_view/{view_name}", ctx)
-        # Note: revit_image already returns a formatted response (Image object or error string)
-        return str(response) if not isinstance(response, str) else response
+        response = await revit_image(f"/get_revit_view/{view_name}", ctx)
+        return response
 
     @mcp.tool()
     async def list_revit_views(ctx: Context = None) -> str:
         """Get a list of all exportable views in the current Revit model"""
-        response = await revit_get("/list_views/", ctx)
+        response = await revit_get("/list_revit_views/", ctx)
         return format_response(response)
 
     @mcp.tool()
@@ -36,7 +37,7 @@ def register_view_tools(mcp, revit_get, revit_post, revit_image):
         """
         if ctx:
             await ctx.info("Getting current view information...")
-        response = await revit_get("/current_view_info/", ctx)
+        response = await revit_get("/get_current_view_info/", ctx)
         return format_response(response)
 
     @mcp.tool()
@@ -56,5 +57,5 @@ def register_view_tools(mcp, revit_get, revit_post, revit_image):
         """
         if ctx:
             await ctx.info("Getting elements in current view...")
-        response = await revit_get("/current_view_elements/", ctx)
+        response = await revit_get("/get_current_view_elements/", ctx)
         return format_response(response)

@@ -4,7 +4,7 @@ Color management functionality for Revit elements
 Provides tools for color splashing elements based on parameter values
 """
 
-from utils import get_element_id_value, suppress_warnings
+from utils import make_error, make_success, get_element_id_value, suppress_warnings
 from pyrevit import routes, DB
 import json
 import logging
@@ -1116,20 +1116,20 @@ def register_color_routes(api):
             custom_colors = data.get("custom_colors", None)
 
             if not category_name or not parameter_name:
-                return routes.make_response(
+                return make_success(
                     data={"error": "category_name and parameter_name are required"},
-                    status=400,
+                    http_status=400,
                 )
 
             result = color_elements_by_parameter(
                 doc, category_name, parameter_name, use_gradient, custom_colors
             )
 
-            return routes.make_response(data=result)
+            return make_success(data=result)
 
         except Exception as e:
             logger.error("Error in color_splash route: %s", e)
-            return routes.make_response(data={"error": str(e)}, status=500)
+            return make_success(data={"error": str(e)}, http_status=500)
 
     @api.route("/clear_colors/", methods=["POST"])
     def clear_colors(doc, request):
@@ -1151,17 +1151,17 @@ def register_color_routes(api):
             category_name = data.get("category_name")
 
             if not category_name:
-                return routes.make_response(
-                    data={"error": "category_name is required"}, status=400
+                return make_success(
+                    data={"error": "category_name is required"}, http_status=400
                 )
 
             result = clear_element_colors(doc, category_name)
 
-            return routes.make_response(data=result)
+            return make_success(data=result)
 
         except Exception as e:
             logger.error("Error in clear_colors route: %s", e)
-            return routes.make_response(data={"error": str(e)}, status=500)
+            return make_success(data={"error": str(e)}, http_status=500)
 
     @api.route("/list_category_parameters/", methods=["POST"])
     def list_parameters(doc, request):
@@ -1183,17 +1183,50 @@ def register_color_routes(api):
             category_name = data.get("category_name")
 
             if not category_name:
-                return routes.make_response(
-                    data={"error": "category_name is required"}, status=400
+                return make_error(
+                    "category_name is required.",
+                    code="missing_category_name",
+                    metadata={"endpoint": "list_category_parameters"},
+                    recoverable=True,
+                    http_status=400,
                 )
 
             result = list_category_parameters(doc, category_name)
 
-            return routes.make_response(data=result)
+            if result.get("status") == "error":
+                return make_error(
+                    result.get("message", "Failed to list parameters."),
+                    code="list_category_parameters_failed",
+                    metadata={"endpoint": "list_category_parameters"},
+                    http_status=500,
+                )
+
+            parameters = result.get("parameters", [])
+            return make_success(
+                data={
+                    "items": parameters,
+                    "count": len(parameters),
+                    "total_count": len(parameters),
+                    "truncated": False,
+                    "limit": len(parameters),
+                    "offset": 0,
+                    "category": category_name,
+                },
+                message="Found {} parameter{} for category '{}'.".format(
+                    len(parameters), "" if len(parameters) == 1 else "s", category_name
+                ),
+                metadata={"endpoint": "list_category_parameters"},
+            )
 
         except Exception as e:
             logger.error("Error in list_category_parameters route: %s", e)
-            return routes.make_response(data={"error": str(e)}, status=500)
+            return make_error(
+                "Failed to list parameters.",
+                code="list_category_parameters_failed",
+                details={"exception": str(e)},
+                metadata={"endpoint": "list_category_parameters"},
+                http_status=500,
+            )
 
 
 def get_numeric_parameter_raw_value(param):

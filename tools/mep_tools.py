@@ -52,7 +52,7 @@ def register_mep_tools(mcp, revit_get, revit_post, revit_image=None):
         if height is not None:
             data["height"] = height
         response = await revit_post("/create_duct/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")
 
     @mcp.tool()
     async def create_pipe(
@@ -88,7 +88,7 @@ def register_mep_tools(mcp, revit_get, revit_post, revit_image=None):
         if diameter is not None:
             data["diameter"] = diameter
         response = await revit_post("/create_pipe/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")
 
     @mcp.tool()
     async def create_mep_system(
@@ -111,4 +111,4 @@ def register_mep_tools(mcp, revit_get, revit_post, revit_image=None):
         if element_ids is not None:
             data["element_ids"] = element_ids
         response = await revit_post("/create_mep_system/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")

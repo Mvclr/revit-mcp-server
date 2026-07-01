@@ -20,7 +20,7 @@ import json
 import logging
 import traceback
 
-from utils import get_element_name, get_element_id_value
+from utils import make_success, get_element_name, get_element_id_value
 
 logger = logging.getLogger(__name__)
 
@@ -121,6 +121,7 @@ def _describe(elem):
 def register_clash_routes(api):
     """Register clash/interference detection routes with the API."""
 
+    @api.route("/check_clashes/", methods=["POST"])
     @api.route("/clash_check/", methods=["POST"])
     def clash_check(doc, request):
         """
@@ -139,8 +140,8 @@ def register_clash_routes(api):
         """
         try:
             if not doc:
-                return routes.make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             data = {}
@@ -162,13 +163,13 @@ def register_clash_routes(api):
                 b_bics, b_unknown = list(a_bics), []
 
             if not a_bics or not b_bics:
-                return routes.make_response(
+                return make_success(
                     data={
                         "error": "No valid categories to check",
                         "unknown_categories": a_unknown + b_unknown,
                         "hint": "Use BuiltInCategory ids like OST_Walls or aliases like 'ducts', 'beams'.",
                     },
-                    status=400,
+                    http_status=400,
                 )
 
             # Set A elements (iterate these; keep the smaller native quick-filtered set).
@@ -216,7 +217,7 @@ def register_clash_routes(api):
                 if truncated:
                     break
 
-            return routes.make_response(data={
+            return make_success(data={
                 "status": "success",
                 "clash_count": len(clashes),
                 "truncated": truncated,
@@ -232,9 +233,9 @@ def register_clash_routes(api):
 
         except Exception as e:
             logger.error("clash_check failed: {}".format(str(e)))
-            return routes.make_response(
+            return make_success(
                 data={"error": str(e), "traceback": traceback.format_exc()},
-                status=500,
+                http_status=500,
             )
 
     logger.info("Clash detection routes registered successfully")

@@ -4,7 +4,7 @@ Views Module for Revit MCP
 Handles view export and image generation functionality
 """
 
-from utils import get_element_id_value
+from utils import make_error, make_success, get_element_id_value
 from pyrevit import routes, revit, DB
 import tempfile
 import os
@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 def register_views_routes(api):
     """Register all view-related routes with the API"""
 
+    @api.route("/get_revit_view/<view_name>", methods=["GET"])
     @api.route("/get_view/<view_name>", methods=["GET"])
     def get_view(doc, view_name):
         """
@@ -35,8 +36,12 @@ def register_views_routes(api):
         """
         try:
             if not doc:
-                return routes.make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_error(
+                    "No active Revit document is available.",
+                    code="no_active_document",
+                    metadata={"endpoint": "list_revit_views"},
+                    recoverable=True,
+                    http_status=503,
                 )
 
             # URL-decode the path parameter first (e.g. "Level%201" -> "Level 1").
@@ -92,26 +97,26 @@ def register_views_routes(api):
                     except:
                         continue
 
-                return routes.make_response(
+                return make_success(
                     data={
                         "error": "View '{}' not found".format(view_name),
                         "available_views": available_views[
                             :20
                         ],  # Limit to first 20 for readability
                     },
-                    status=404,
+                    http_status=404,
                 )
 
             # Check if view can be exported
             try:
                 if hasattr(target_view, "IsTemplate") and target_view.IsTemplate:
-                    return routes.make_response(
-                        data={"error": "Cannot export view templates"}, status=400
+                    return make_success(
+                        data={"error": "Cannot export view templates"}, http_status=400
                     )
 
                 if target_view.ViewType == DB.ViewType.Internal:
-                    return routes.make_response(
-                        data={"error": "Cannot export internal views"}, status=400
+                    return make_success(
+                        data={"error": "Cannot export internal views"}, http_status=400
                     )
             except Exception as e:
                 logger.warning("Could not check view properties: {}".format(str(e)))
@@ -147,14 +152,14 @@ def register_views_routes(api):
                 matching_files.sort(key=lambda x: os.path.getctime(x), reverse=True)
             except Exception as e:
                 logger.error("Could not list exported files: {}".format(str(e)))
-                return routes.make_response(
-                    data={"error": "Could not access export folder"}, status=500
+                return make_success(
+                    data={"error": "Could not access export folder"}, http_status=500
                 )
 
             if not matching_files:
-                return routes.make_response(
+                return make_success(
                     data={"error": "Export failed - no image file was created"},
-                    status=500,
+                    http_status=500,
                 )
 
             exported_file = matching_files[0]
@@ -175,8 +180,8 @@ def register_views_routes(api):
 
             except Exception as e:
                 logger.error("Could not read/encode image file: {}".format(str(e)))
-                return routes.make_response(
-                    data={"error": "Could not read exported image file"}, status=500
+                return make_success(
+                    data={"error": "Could not read exported image file"}, http_status=500
                 )
             finally:
                 # Clean up the file
@@ -189,7 +194,7 @@ def register_views_routes(api):
                         "Could not clean up temporary file: {}".format(str(e))
                     )
 
-            return routes.make_response(
+            return make_success(
                 data={
                     "image_data": encoded_data,
                     "content_type": "image/png",
@@ -201,10 +206,11 @@ def register_views_routes(api):
 
         except Exception as e:
             logger.error("Failed to export view '{}': {}".format(view_name, str(e)))
-            return routes.make_response(
-                data={"error": "Failed to export view: {}".format(str(e))}, status=500
+            return make_success(
+                data={"error": "Failed to export view: {}".format(str(e))}, http_status=500
             )
 
+    @api.route("/list_revit_views/", methods=["GET"])
     @api.route("/list_views/", methods=["GET"])
     def list_views(doc):
         """
@@ -215,8 +221,8 @@ def register_views_routes(api):
         """
         try:
             if not doc:
-                return routes.make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             logger.info("Listing all exportable views")
@@ -249,24 +255,30 @@ def register_views_routes(api):
 
                     view_name = get_element_name(view)
                     view_type = view.ViewType
+                    view_ref = {
+                        "view_id": get_element_id_value(view),
+                        "unique_id": getattr(view, "UniqueId", ""),
+                        "name": view_name,
+                        "view_type": str(view_type),
+                    }
 
                     # Categorize views
                     if view_type == DB.ViewType.FloorPlan:
-                        views_by_type["floor_plans"].append(view_name)
+                        views_by_type["floor_plans"].append(view_ref)
                     elif view_type == DB.ViewType.CeilingPlan:
-                        views_by_type["ceiling_plans"].append(view_name)
+                        views_by_type["ceiling_plans"].append(view_ref)
                     elif view_type == DB.ViewType.Elevation:
-                        views_by_type["elevations"].append(view_name)
+                        views_by_type["elevations"].append(view_ref)
                     elif view_type == DB.ViewType.Section:
-                        views_by_type["sections"].append(view_name)
+                        views_by_type["sections"].append(view_ref)
                     elif view_type == DB.ViewType.ThreeD:
-                        views_by_type["3d_views"].append(view_name)
+                        views_by_type["3d_views"].append(view_ref)
                     elif view_type == DB.ViewType.DraftingView:
-                        views_by_type["drafting_views"].append(view_name)
+                        views_by_type["drafting_views"].append(view_ref)
                     elif view_type == DB.ViewType.Schedule:
-                        views_by_type["schedules"].append(view_name)
+                        views_by_type["schedules"].append(view_ref)
                     else:
-                        views_by_type["other"].append(view_name)
+                        views_by_type["other"].append(view_ref)
 
                 except Exception as e:
                     logger.warning("Could not process view: {}".format(str(e)))
@@ -274,25 +286,42 @@ def register_views_routes(api):
 
             # Sort all lists alphabetically
             for view_list in views_by_type.values():
-                view_list.sort()
+                view_list.sort(key=lambda item: item["name"])
 
             # Count total exportable views
             total_views = sum(len(view_list) for view_list in views_by_type.values())
 
-            return routes.make_response(
+            items = []
+            for view_list in views_by_type.values():
+                items.extend(view_list)
+
+            return make_success(
                 data={
+                    "items": items,
+                    "count": len(items),
+                    "total_count": total_views,
+                    "truncated": False,
+                    "limit": len(items),
+                    "offset": 0,
                     "views_by_type": views_by_type,
-                    "total_exportable_views": total_views,
-                    "status": "success",
-                }
+                },
+                message="Found {} exportable view{}.".format(
+                    total_views, "" if total_views == 1 else "s"
+                ),
+                metadata={"endpoint": "list_revit_views"},
             )
 
         except Exception as e:
             logger.error("Failed to list views: {}".format(str(e)))
-            return routes.make_response(
-                data={"error": "Failed to list views: {}".format(str(e))}, status=500
+            return make_error(
+                "Failed to list views.",
+                code="list_views_failed",
+                details={"exception": str(e)},
+                metadata={"endpoint": "list_revit_views"},
+                http_status=500,
             )
 
+    @api.route("/get_current_view_info/", methods=["GET"])
     @api.route("/current_view_info/", methods=["GET"])
     def get_current_view_info(uidoc):
         """
@@ -306,23 +335,32 @@ def register_views_routes(api):
         """
         try:
             if not uidoc or not uidoc.Document:
-                return routes.make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_error(
+                    "No active Revit document is available.",
+                    code="no_active_document",
+                    metadata={"endpoint": "get_current_view_info"},
+                    recoverable=True,
+                    http_status=503,
                 )
 
             current_view = uidoc.ActiveView
             if not current_view:
-                return routes.make_response(
-                    data={"error": "No active view found"}, status=404
+                return make_error(
+                    "No active view found.",
+                    code="no_active_view",
+                    metadata={"endpoint": "get_current_view_info"},
+                    recoverable=True,
+                    http_status=404,
                 )
 
             logger.info("Getting current view info")
 
             # Get basic view information
             view_info = {
-                "view_name": get_element_name(current_view),
+                "name": get_element_name(current_view),
                 "view_type": str(current_view.ViewType),
                 "view_id": get_element_id_value(current_view),
+                "unique_id": getattr(current_view, "UniqueId", ""),
                 "is_template": (
                     current_view.IsTemplate
                     if hasattr(current_view, "IsTemplate")
@@ -366,17 +404,23 @@ def register_views_routes(api):
             except Exception:
                 view_info["discipline"] = "Unknown"
 
-            return routes.make_response(
-                data={"status": "success", "view_info": view_info}
+            return make_success(
+                data={"item": view_info},
+                message="Retrieved current view information.",
+                metadata={"endpoint": "get_current_view_info"},
             )
 
         except Exception as e:
             logger.error("Get current view info failed: {}".format(str(e)))
-            return routes.make_response(
-                data={"error": "Failed to get current view info: {}".format(str(e))},
-                status=500,
+            return make_error(
+                "Failed to get current view info.",
+                code="current_view_info_failed",
+                details={"exception": str(e)},
+                metadata={"endpoint": "get_current_view_info"},
+                http_status=500,
             )
 
+    @api.route("/get_current_view_elements/", methods=["GET"])
     @api.route("/current_view_elements/", methods=["GET"])
     def get_current_view_elements(doc, uidoc):
         """
@@ -391,14 +435,22 @@ def register_views_routes(api):
         """
         try:
             if not doc or not uidoc:
-                return routes.make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_error(
+                    "No active Revit document is available.",
+                    code="no_active_document",
+                    metadata={"endpoint": "get_current_view_elements"},
+                    recoverable=True,
+                    http_status=503,
                 )
 
             current_view = uidoc.ActiveView
             if not current_view:
-                return routes.make_response(
-                    data={"error": "No active view found"}, status=404
+                return make_error(
+                    "No active view found.",
+                    code="no_active_view",
+                    metadata={"endpoint": "get_current_view_elements"},
+                    recoverable=True,
+                    http_status=404,
                 )
 
             logger.info("Getting elements in current view")
@@ -413,6 +465,7 @@ def register_views_routes(api):
                 try:
                     element_info = {
                         "element_id": get_element_id_value(elem),
+                        "unique_id": getattr(elem, "UniqueId", ""),
                         "name": get_element_name(elem),
                         "element_type": elem.GetType().Name,
                     }
@@ -496,25 +549,37 @@ def register_views_routes(api):
                 for category, elements in elements_by_category.items()
             }
 
-            result = {
-                "status": "success",
-                "view_name": get_element_name(current_view),
-                "view_id": get_element_id_value(current_view),
-                "total_elements": len(elements_info),
-                "elements": elements_info,
-                "elements_by_category": elements_by_category,
-                "category_counts": category_counts,
-            }
-
-            return routes.make_response(data=result)
+            return make_success(
+                data={
+                    "items": elements_info,
+                    "count": len(elements_info),
+                    "total_count": len(elements_info),
+                    "truncated": False,
+                    "limit": len(elements_info),
+                    "offset": 0,
+                    "view": {
+                        "view_id": get_element_id_value(current_view),
+                        "unique_id": getattr(current_view, "UniqueId", ""),
+                        "name": get_element_name(current_view),
+                        "view_type": str(current_view.ViewType),
+                    },
+                    "elements_by_category": elements_by_category,
+                    "category_counts": category_counts,
+                },
+                message="Found {} element{} in the current view.".format(
+                    len(elements_info), "" if len(elements_info) == 1 else "s"
+                ),
+                metadata={"endpoint": "get_current_view_elements"},
+            )
 
         except Exception as e:
             logger.error("Get current view elements failed: {}".format(str(e)))
-            return routes.make_response(
-                data={
-                    "error": "Failed to get current view elements: {}".format(str(e))
-                },
-                status=500,
+            return make_error(
+                "Failed to get current view elements.",
+                code="current_view_elements_failed",
+                details={"exception": str(e)},
+                metadata={"endpoint": "get_current_view_elements"},
+                http_status=500,
             )
 
     logger.info("Views routes registered successfully")

@@ -4,7 +4,7 @@ Rooms Module for Revit MCP
 Handles room creation and room separation lines
 """
 
-from utils import get_element_name, get_element_id_value, make_element_id, suppress_warnings
+from utils import make_success, get_element_name, get_element_id_value, make_element_id, suppress_warnings
 from pyrevit import routes, revit, DB
 from System.Collections.Generic import List
 import json
@@ -24,16 +24,16 @@ def register_room_routes(api):
         """Create a room at a specified level."""
         try:
             if not doc:
-                return routes.make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             data = json.loads(request.data) if isinstance(request.data, str) else request.data
 
             level_name = data.get("level_name")
             if not level_name:
-                return routes.make_response(
-                    data={"error": "level_name is required"}, status=400
+                return make_success(
+                    data={"error": "level_name is required"}, http_status=400
                 )
 
             # Find the level
@@ -51,20 +51,20 @@ def register_room_routes(api):
 
             if not target_level:
                 available = [get_element_name(lv) for lv in levels]
-                return routes.make_response(
+                return make_success(
                     data={
                         "error": "Level '{}' not found".format(level_name),
                         "available_levels": available,
                     },
-                    status=404,
+                    http_status=404,
                 )
 
             # Get the phase — rooms require a phase
             phases = doc.Phases
             if not phases or phases.Size == 0:
-                return routes.make_response(
+                return make_success(
                     data={"error": "No phases found in the project"},
-                    status=500,
+                    http_status=500,
                 )
             phase = phases.get_Item(phases.Size - 1)
 
@@ -85,9 +85,9 @@ def register_room_routes(api):
 
                 if not room:
                     t.RollBack()
-                    return routes.make_response(
+                    return make_success(
                         data={"error": "Failed to create room — no enclosed area found at the specified location. Add walls or room separation lines first."},
-                        status=500,
+                        http_status=500,
                     )
 
                 # Set name and number if provided
@@ -130,7 +130,7 @@ def register_room_routes(api):
                 except Exception:
                     pass
 
-                return routes.make_response(
+                return make_success(
                     data={
                         "status": "success",
                         "room_id": get_element_id_value(room),
@@ -152,8 +152,8 @@ def register_room_routes(api):
         except Exception as e:
             logger.error("Failed to create room: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return routes.make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     @api.route("/create_room_separation/", methods=["POST"])
@@ -161,16 +161,16 @@ def register_room_routes(api):
         """Create room separation lines."""
         try:
             if not doc:
-                return routes.make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             data = json.loads(request.data) if isinstance(request.data, str) else request.data
 
             lines = data.get("lines", [])
             if not lines:
-                return routes.make_response(
-                    data={"error": "No lines provided"}, status=400
+                return make_success(
+                    data={"error": "No lines provided"}, http_status=400
                 )
 
             # Find the view to create lines in
@@ -190,9 +190,9 @@ def register_room_routes(api):
                         target_view = v
                         break
                 if not target_view:
-                    return routes.make_response(
+                    return make_success(
                         data={"error": "View '{}' not found".format(view_name)},
-                        status=404,
+                        http_status=404,
                     )
             else:
                 # Use active view if it's a plan view
@@ -202,9 +202,9 @@ def register_room_routes(api):
                 ]:
                     target_view = active_view
                 else:
-                    return routes.make_response(
+                    return make_success(
                         data={"error": "Active view is not a plan view — specify a view_name or switch to a plan view"},
-                        status=400,
+                        http_status=400,
                     )
 
             # Find sketch plane from level
@@ -266,7 +266,7 @@ def register_room_routes(api):
 
                 t.Commit()
 
-                return routes.make_response(
+                return make_success(
                     data={
                         "status": "success",
                         "line_count": len(created_ids),
@@ -286,8 +286,8 @@ def register_room_routes(api):
         except Exception as e:
             logger.error("Failed to create room separation: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return routes.make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     logger.info("Room routes registered successfully")

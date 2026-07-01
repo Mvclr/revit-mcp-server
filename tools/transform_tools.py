@@ -48,4 +48,4 @@ def register_transform_tools(mcp, revit_get, revit_post, revit_image=None):
         if mirror_plane is not None:
             data["mirror_plane"] = mirror_plane
         response = await revit_post("/transform_elements/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")

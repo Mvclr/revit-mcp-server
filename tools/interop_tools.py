@@ -37,7 +37,7 @@ def register_interop_tools(mcp, revit_get, revit_post, revit_image=None):
         if view_name is not None:
             data["view_name"] = view_name
         response = await revit_post("/export_ifc/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")
 
     @mcp.tool()
     async def link_file(
@@ -61,4 +61,4 @@ def register_interop_tools(mcp, revit_get, revit_post, revit_image=None):
         if position is not None:
             data["position"] = position
         response = await revit_post("/link_file/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")

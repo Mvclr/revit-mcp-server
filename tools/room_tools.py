@@ -37,7 +37,7 @@ def register_room_tools(mcp, revit_get, revit_post, revit_image=None):
         if number is not None:
             data["number"] = number
         response = await revit_post("/create_room/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")
 
     @mcp.tool()
     async def create_room_separation(
@@ -66,4 +66,4 @@ def register_room_tools(mcp, revit_get, revit_post, revit_image=None):
         if view_name is not None:
             data["view_name"] = view_name
         response = await revit_post("/create_room_separation/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")

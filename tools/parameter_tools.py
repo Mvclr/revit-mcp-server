@@ -28,9 +28,9 @@ def register_parameter_tools(mcp, revit_get, revit_post, revit_image=None):
             ctx: MCP context for logging
         """
         response = await revit_get(
-            "/element_properties/{}".format(element_id), ctx
+            "/get_element_properties/{}".format(element_id), ctx
         )
-        return format_response(response)
+        return format_response(response, render_mode="legacy")
 
     @mcp.tool()
     async def set_parameter(
@@ -57,4 +57,4 @@ def register_parameter_tools(mcp, revit_get, revit_post, revit_image=None):
             "value": value,
         }
         response = await revit_post("/set_parameter/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")

@@ -34,7 +34,7 @@ def register_documentation_tools(mcp, revit_get, revit_post, revit_image=None):
             "title_block_name": title_block_name,
         }
         response = await revit_post("/create_sheet/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")
 
     @mcp.tool()
     async def create_schedule(
@@ -62,7 +62,7 @@ def register_documentation_tools(mcp, revit_get, revit_post, revit_image=None):
             "schedule_name": schedule_name,
         }
         response = await revit_post("/create_schedule/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")
 
     @mcp.tool()
     async def export_document(
@@ -88,4 +88,4 @@ def register_documentation_tools(mcp, revit_get, revit_post, revit_image=None):
             "resolution": resolution,
         }
         response = await revit_post("/export_document/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")

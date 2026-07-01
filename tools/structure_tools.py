@@ -29,7 +29,7 @@ def register_structure_tools(mcp, revit_get, revit_post, revit_image=None):
         """
         data = {"grids": grids}
         response = await revit_post("/create_grid/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")
 
     @mcp.tool()
     async def create_structural_framing(
@@ -54,5 +54,5 @@ def register_structure_tools(mcp, revit_get, revit_post, revit_image=None):
             ctx: MCP context for logging
         """
         data = {"elements": elements}
-        response = await revit_post("/create_framing/", data, ctx)
-        return format_response(response)
+        response = await revit_post("/create_structural_framing/", data, ctx)
+        return format_response(response, render_mode="legacy")

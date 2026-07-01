@@ -6,12 +6,13 @@ import anyio
 from mcp.server.fastmcp import FastMCP, Image, Context
 import base64
 from typing import Optional, Dict, Any, Union, Literal
+from tools.response_contract import normalize_response
 
 # Create a generic MCP server for interacting with Revit
 # Use stateless_http=True and json_response=True for better compatibility
 mcp = FastMCP(
-    "Revit MCP Server", 
-    host="127.0.0.1", 
+    "Revit MCP Server",
+    host="127.0.0.1",
     port=8000,
     stateless_http=True,
     json_response=True
@@ -73,7 +74,7 @@ async def revit_image(endpoint: str, ctx: Context = None) -> Union[Image, str]:
         return f"Error: {e}"
 
 
-async def _revit_call(method: str, endpoint: str, data: Dict = None, ctx: Context = None, 
+async def _revit_call(method: str, endpoint: str, data: Dict = None, ctx: Context = None,
                      timeout: float = 30.0, params: Dict = None) -> Union[Dict, str]:
     """Internal function handling all HTTP calls"""
     try:
@@ -89,14 +90,40 @@ async def _revit_call(method: str, endpoint: str, data: Dict = None, ctx: Contex
                 timeout=timeout,
             )
 
-        return response.json() if response.status_code == 200 else f"Error: {response.status_code} - {response.text}"
+        if response.headers.get("content-type", "").startswith("application/json"):
+            try:
+                payload = response.json()
+            except Exception:
+                payload = f"Error: {response.status_code} - {response.text}"
+        elif response.status_code == 200:
+            payload = response.text
+        else:
+            payload = f"Error: {response.status_code} - {response.text}"
+        return normalize_response(payload, endpoint=endpoint, http_status=response.status_code)
     except Exception as e:
-        return f"Error: {e}"
+        return normalize_response(f"Error: {e}", endpoint=endpoint)
+
+
+ToolProfile = Literal["full", "gpt-safe", "read_only"]
+
+
+def parse_profile(argv: list[str]) -> ToolProfile:
+    if "--profile" not in argv:
+        return "full"
+    index = argv.index("--profile")
+    try:
+        profile = argv[index + 1]
+    except IndexError:
+        raise ValueError("--profile requires one of: read_only, gpt-safe, full")
+    if profile not in ("read_only", "gpt-safe", "full"):
+        raise ValueError("Unknown tool profile: {}".format(profile))
+    return profile
 
 
 # Register all tools BEFORE the main block
 from tools import register_tools
-register_tools(mcp, revit_get, revit_post, revit_image)
+ACTIVE_PROFILE = parse_profile(sys.argv[1:])
+register_tools(mcp, revit_get, revit_post, revit_image, profile=ACTIVE_PROFILE)
 
 
 async def run_combined_async():

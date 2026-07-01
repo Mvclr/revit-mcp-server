@@ -45,6 +45,25 @@ class RunnerTests(unittest.TestCase):
             with self.subTest(argv=argv):
                 self.assertEqual(main.parse_transport(argv), expected)
 
+    def test_parse_profile_selects_existing_flags(self):
+        cases = [
+            ([], "full"),
+            (["--profile", "read_only"], "read_only"),
+            (["--profile", "gpt-safe"], "gpt-safe"),
+            (["--profile", "full"], "full"),
+            (["--streamable-http", "--profile", "gpt-safe"], "gpt-safe"),
+        ]
+
+        for argv, expected in cases:
+            with self.subTest(argv=argv):
+                self.assertEqual(main.parse_profile(argv), expected)
+
+    def test_parse_profile_rejects_invalid_values(self):
+        with self.assertRaisesRegex(ValueError, "Unknown tool profile"):
+            main.parse_profile(["--profile", "unsafe"])
+        with self.assertRaisesRegex(ValueError, "requires one of"):
+            main.parse_profile(["--profile"])
+
     def test_main_dispatches_selected_transports(self):
         cases = [
             ([], "stdio"),

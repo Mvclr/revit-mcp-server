@@ -4,7 +4,7 @@ Detail Module for Revit MCP
 Handles detail line creation for view-specific annotation
 """
 
-from utils import get_element_name, get_element_id_value, suppress_warnings
+from utils import make_success, get_element_name, get_element_id_value, suppress_warnings
 from pyrevit import routes, revit, DB
 import json
 import traceback
@@ -23,8 +23,8 @@ def register_detail_routes(api):
         """Create a detail line in a view."""
         try:
             if not doc:
-                return routes.make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_success(
+                    data={"error": "No active Revit document"}, http_status=503
                 )
 
             data = json.loads(request.data) if isinstance(request.data, str) else request.data
@@ -32,9 +32,9 @@ def register_detail_routes(api):
             start_point = data.get("start_point")
             end_point = data.get("end_point")
             if not start_point or not end_point:
-                return routes.make_response(
+                return make_success(
                     data={"error": "start_point and end_point are required"},
-                    status=400,
+                    http_status=400,
                 )
 
             # Find the view
@@ -52,9 +52,9 @@ def register_detail_routes(api):
                         target_view = v
                         break
                 if not target_view:
-                    return routes.make_response(
+                    return make_success(
                         data={"error": "View '{}' not found".format(view_name)},
-                        status=404,
+                        http_status=404,
                     )
             else:
                 target_view = doc.ActiveView
@@ -69,9 +69,9 @@ def register_detail_routes(api):
                     DB.ViewType.AreaPlan,
                 ]
                 if vt not in allowed_types:
-                    return routes.make_response(
+                    return make_success(
                         data={"error": "Cannot create detail line — the specified view is not a plan or detail view."},
-                        status=500,
+                        http_status=500,
                     )
             except Exception:
                 pass
@@ -98,9 +98,9 @@ def register_detail_routes(api):
 
                 if not detail_curve:
                     t.RollBack()
-                    return routes.make_response(
+                    return make_success(
                         data={"error": "Failed to create detail line"},
-                        status=500,
+                        http_status=500,
                     )
 
                 # Set line style if specified
@@ -130,7 +130,7 @@ def register_detail_routes(api):
 
                 actual_view_name = get_element_name(target_view)
 
-                return routes.make_response(
+                return make_success(
                     data={
                         "status": "success",
                         "line_id": get_element_id_value(detail_curve),
@@ -147,8 +147,8 @@ def register_detail_routes(api):
         except Exception as e:
             logger.error("Failed to create detail line: {}".format(str(e)))
             error_trace = traceback.format_exc()
-            return routes.make_response(
-                data={"error": str(e), "traceback": error_trace}, status=500
+            return make_success(
+                data={"error": str(e), "traceback": error_trace}, http_status=500
             )
 
     logger.info("Detail routes registered successfully")

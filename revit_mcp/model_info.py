@@ -9,7 +9,7 @@ from pyrevit.revit.db import ProjectInfo as RevitProjectInfo
 import pyrevit.revit.db.query as q
 import logging
 
-from utils import normalize_string, get_element_name
+from utils import make_error, make_success, normalize_string, get_element_name
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 def register_model_info_routes(api):
     """Register all model information routes with the API"""
 
+    @api.route("/get_revit_model_info/", methods=["GET"])
     @api.route("/model_info/", methods=["GET"])
     def get_model_info():
         """
@@ -33,8 +34,12 @@ def register_model_info_routes(api):
         try:
             doc = revit.doc
             if not doc:
-                return routes.make_response(
-                    data={"error": "No active Revit document"}, status=503
+                return make_error(
+                    "No active Revit document is available.",
+                    code="no_active_document",
+                    metadata={"endpoint": "get_revit_model_info"},
+                    recoverable=True,
+                    http_status=503,
                 )
 
             # ============ PROJECT INFORMATION ============
@@ -339,15 +344,20 @@ def register_model_info_routes(api):
                 "linked_models": {"count": len(linked_models), "models": linked_models},
             }
 
-            return routes.make_response(data=model_data)
+            return make_success(
+                data={"item": model_data},
+                message="Retrieved Revit model information.",
+                metadata={"endpoint": "get_revit_model_info"},
+            )
 
         except Exception as e:
             logger.error("Failed to get model info: {}".format(str(e)))
-            return routes.make_response(
-                data={
-                    "error": "Failed to retrieve model information: {}".format(str(e))
-                },
-                status=500,
+            return make_error(
+                "Failed to retrieve model information.",
+                code="model_info_failed",
+                details={"exception": str(e)},
+                metadata={"endpoint": "get_revit_model_info"},
+                http_status=500,
             )
 
     logger.info("Model info routes registered successfully")

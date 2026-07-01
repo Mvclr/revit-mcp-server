@@ -4,7 +4,7 @@ Code Execution Module for Revit MCP
 Handles direct execution of IronPython code in Revit context.
 """
 from pyrevit import routes, revit, DB
-from utils import suppress_warnings
+from utils import make_success, suppress_warnings
 import json
 import logging
 import sys
@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 def register_code_execution_routes(api):
     """Register code execution routes with the API."""
 
+    @api.route("/execute_revit_code/", methods=["POST"])
     @api.route("/execute_code/", methods=["POST"])
     def execute_code(doc, request):
         """
@@ -40,8 +41,8 @@ def register_code_execution_routes(api):
             description = data.get("description", "Code execution")
 
             if not code_to_execute:
-                return routes.make_response(
-                    data={"error": "No code provided"}, status=400
+                return make_success(
+                    data={"error": "No code provided"}, http_status=400
                 )
 
             logger.info("Executing code: {}".format(description))
@@ -90,7 +91,7 @@ def register_code_execution_routes(api):
                 # Commit the transaction
                 t.Commit()
 
-                return routes.make_response(
+                return make_success(
                     data={
                         "status": "success",
                         "description": description,
@@ -170,13 +171,13 @@ def register_code_execution_routes(api):
                 if hints:
                     response_data["hints"] = hints
 
-                return routes.make_response(
+                return make_success(
                     data=response_data,
-                    status=500,
+                    http_status=500,
                 )
 
         except Exception as e:
             logger.error("Execute code request failed: {}".format(str(e)))
-            return routes.make_response(data={"error": str(e)}, status=500)
+            return make_success(data={"error": str(e)}, http_status=500)
 
     logger.info("Code execution routes registered successfully.")

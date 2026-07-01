@@ -46,4 +46,4 @@ def register_tag_tools(mcp, revit_get, revit_post, revit_image=None):
         if offset is not None:
             data["offset"] = offset
         response = await revit_post("/tag_elements/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")

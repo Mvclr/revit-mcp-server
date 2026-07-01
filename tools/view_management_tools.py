@@ -43,7 +43,7 @@ def register_view_management_tools(mcp, revit_get, revit_post, revit_image=None)
         if section_box is not None:
             data["section_box"] = section_box
         response = await revit_post("/create_view/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")
 
     @mcp.tool()
     async def set_active_view(
@@ -61,4 +61,4 @@ def register_view_management_tools(mcp, revit_get, revit_post, revit_image=None)
         """
         data = {"view_name": view_name}
         response = await revit_post("/set_active_view/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")

@@ -36,4 +36,4 @@ def register_detail_tools(mcp, revit_get, revit_post, revit_image=None):
         if line_style is not None:
             data["line_style"] = line_style
         response = await revit_post("/create_detail_line/", data, ctx)
-        return format_response(response)
+        return format_response(response, render_mode="legacy")
